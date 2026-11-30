@@ -62,3 +62,18 @@ export function kuyrukBirlestir(sunucu, kuyruk) {
   }
   return sonuc;
 }
+
+// Başarılı gönderimden sonra aynı (kod, görev) için bekleyen bayat kayıtları kuyruktan çıkarır.
+export function kuyruktanCikar(kuyruk, k, g) {
+  return kuyruk.filter((x) => !(x.k === k && x.g === g));
+}
+
+// Çözülen yükün sayfayı bozmayacak biçimde olup olmadığı.
+export function yukGecerli(o) {
+  if (!o || typeof o !== "object") return false;
+  if (typeof o.h !== "string" || !/^\d{4}-\d\d-\d\d$/.test(o.h)) return false;
+  const t = new Date(o.h + "T00:00:00Z");
+  if (Number.isNaN(t.getTime()) || t.toISOString().slice(0, 10) !== o.h) return false;
+  if (typeof o.k !== "string" || !/^[A-Za-z0-9_-]{22}$/.test(o.k)) return false;
+  return Array.isArray(o.t) && Array.isArray(o.K) && Array.isArray(o.E);
+}

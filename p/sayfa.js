@@ -1,4 +1,4 @@
-import { yukuCoz, bugunTR, gunKilitli, gorevTarihi, gunAdi, kuyrukBirlestir } from "./cekirdek.js";
+import { yukuCoz, bugunTR, gunKilitli, gorevTarihi, gunAdi, kuyrukBirlestir, kuyruktanCikar, yukGecerli } from "./cekirdek.js";
 
 const HAFTA_ANAHTAR = "h500_haftalar";
 const KUYRUK_ANAHTAR = "h500_kuyruk";
@@ -171,7 +171,10 @@ async function dokun(g, tarih, kilitli) {
     return;
   }
   if (!hafta || hafta.k !== k) return;
-  if (r.ok) { tepki.set(g, { metin: MSG_KAYIT, red: false }); bildir(""); }
+  if (r.ok) {
+    yaz(KUYRUK_ANAHTAR, kuyruktanCikar(oku(KUYRUK_ANAHTAR, []), k, g));
+    tepki.set(g, { metin: MSG_KAYIT, red: false }); bildir("");
+  }
   else if (r.status === 403) { durum.set(g, onceki); tepki.set(g, { metin: MSG_KILIT, red: true }); }
   else if (r.status === 409) { durum.set(g, { t: 1, onayli: 1 }); tepki.set(g, { metin: MSG_ONAY, red: false }); }
   else { durum.set(g, onceki); tepki.set(g, { metin: "Şimdi kaydedilemedi, biraz sonra tekrar dene.", red: true }); }
@@ -203,6 +206,7 @@ async function ac() {
   if (yuk) {
     try {
       hafta = await yukuCoz(yuk);
+      if (!yukGecerli(hafta)) { hafta = null; throw new Error("gecersiz"); }
       haftaKaydet(yuk, hafta.h);
     } catch { hataGoster = true; }
   }

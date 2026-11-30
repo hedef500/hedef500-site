@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  yukuCoz, bugunTR, gunKilitli, gorevTarihi, kuyrukBirlestir, gunAdi,
+  yukuCoz, bugunTR, gunKilitli, gorevTarihi, kuyrukBirlestir, gunAdi, kuyruktanCikar, yukGecerli,
 } from "../p/cekirdek.js";
 import { bugunTR as sunucuBugunTR } from "../functions/_lib/kurallar.js";
 
@@ -63,4 +63,28 @@ test("kuyrukBirlestir: yeni kuyruk kazanır, onaylıya ait atılır", () => {
   assert.equal(s.get(3).t, 1);
   assert.equal(s.get(4).t, 1);
   assert.equal(sunucu.get(1).t, 0, "girdi değişmez");
+});
+
+test("kuyruktanCikar: aynı (k, g) kayıtları silinir, diğerleri kalır", () => {
+  const K = "tHwhTBk0O7RC7OdU8wEAcA";
+  // çevrimdışı t=1 kuyruğa girdi; bağlanınca t=0 başarıyla gitti -> bayat t=1 kuyruktan çıkmalı
+  const kuyruk = [
+    { k: K, g: 121, d: "2026-11-30", t: 1, zaman: "2026-12-01T08:00:00.000Z" },
+    { k: K, g: 122, d: "2026-11-30", t: 1, zaman: "2026-12-01T08:00:00.000Z" },
+    { k: "BBBBBBBBBBBBBBBBBBBBBB", g: 121, d: "2026-11-30", t: 1, zaman: "2026-12-01T08:00:00.000Z" },
+  ];
+  const s = kuyruktanCikar(kuyruk, K, 121);
+  assert.deepEqual(s.map((x) => [x.k, x.g]), [[K, 122], ["BBBBBBBBBBBBBBBBBBBBBB", 121]]);
+  assert.equal(kuyruk.length, 3, "girdi değişmez");
+});
+
+test("yukGecerli", async () => {
+  const iyi = await yukuCoz(yuk);
+  assert.equal(yukGecerli(iyi), true);
+  assert.equal(yukGecerli({ ...iyi, h: "2026-13-45" }), false);
+  assert.equal(yukGecerli({ ...iyi, h: "bozuk" }), false);
+  assert.equal(yukGecerli({ ...iyi, k: "kisa" }), false);
+  assert.equal(yukGecerli({ ...iyi, t: undefined }), false);
+  assert.equal(yukGecerli({ ...iyi, K: undefined }), false);
+  assert.equal(yukGecerli(null), false);
 });
