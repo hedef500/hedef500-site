@@ -1,0 +1,72 @@
+// Saf kurallar ve ortak yardımcılar. Sunucu yalnızca anonim işaret tutar:
+// (rastgele kod, görev no, görev tarihi, yapıldı, onaylı, sunucu zamanı).
+
+export const KOD_DESENI = /^[A-Za-z0-9_-]{22}$/;
+const TARIH_DESENI = /^\d{4}-\d{2}-\d{2}$/;
+const TR_KAYMA_MS = 3 * 3600 * 1000; // Türkiye saati sabit UTC+3
+const SAKLAMA_MS = 60 * 86400 * 1000;
+
+export function bugunTR(now) {
+  return new Date(now.getTime() + TR_KAYMA_MS).toISOString().slice(0, 10);
+}
+
+export function tarihGecerli(d) {
+  if (typeof d !== "string" || !TARIH_DESENI.test(d)) return false;
+  const t = new Date(d + "T00:00:00Z");
+  return !Number.isNaN(t.getTime()) && t.toISOString().slice(0, 10) === d;
+}
+
+export function gorevGecerli(g) {
+  return Number.isSafeInteger(g) && g > 0;
+}
+
+export function isaretGecerli(govde) {
+  if (!govde || typeof govde !== "object" || Array.isArray(govde)) return null;
+  const { k, g, d, t } = govde;
+  if (typeof k !== "string" || !KOD_DESENI.test(k)) return null;
+  if (!gorevGecerli(g) || !tarihGecerli(d)) return null;
+  if (t !== 0 && t !== 1) return null;
+  return { k, g, d, t };
+}
+
+export function ileriGunMu(d, now) {
+  return d > bugunTR(now);
+}
+
+export function simdi(env) {
+  if (env && env.SIMDI) {
+    const t = new Date(env.SIMDI);
+    if (!Number.isNaN(t.getTime())) return t;
+  }
+  return new Date();
+}
+
+export function yanit(nesne, durum = 200) {
+  return new Response(JSON.stringify(nesne), {
+    status: durum,
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+  });
+}
+
+// Gövdeyi metin olarak okur, uzunluğu ayrıştırmadan önce denetler.
+// Dönüş: {govde} | {yanit} (hata yanıtı)
+export async function govdeOku(request, sinir) {
+  const bildirilen = Number(request.headers.get("content-length"));
+  if (Number.isFinite(bildirilen) && bildirilen > sinir) return { yanit: yanit({ hata: "buyuk" }, 413) };
+  const metin = await request.text();
+  if (metin.length > sinir) return { yanit: yanit({ hata: "buyuk" }, 413) };
+  try {
+    return { govde: JSON.parse(metin) };
+  } catch {
+    return { yanit: yanit({ hata: "gecersiz" }, 400) };
+  }
+}
+
+// Her istekte eski satırları (60 gün) en fazla 200 adet siler.
+export async function eskileriSil(env, now) {
+  const sinir = new Date(now.getTime() - SAKLAMA_MS).toISOString();
+  await env.DB
+    .prepare("DELETE FROM isaret WHERE rowid IN (SELECT rowid FROM isaret WHERE degisme < ? LIMIT 200)")
+    .bind(sinir)
+    .run();
+}

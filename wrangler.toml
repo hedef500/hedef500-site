@@ -1,0 +1,13 @@
+name = "hedef500"
+pages_build_output_dir = "site"
+compatibility_date = "2026-11-01"
+
+# Gözlem kapalı: istek günlüğü (IP, user-agent vb.) tutulmaz.
+[observability]
+enabled = false
+
+[[d1_databases]]
+binding = "DB"
+database_name = "hedef500-isaret"
+# Kurulum görevi (wrangler d1 create sonrası) bu değeri doldurur.
+database_id = ""

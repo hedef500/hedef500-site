@@ -1,0 +1,169 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { sahteD1 } from "./sahte_d1.mjs";
+import { onRequestPost as isaretPost, onRequestGet as isaretGet } from "../functions/api/isaret.js";
+import { onRequestPost as cekPost } from "../functions/api/cek.js";
+import { bugunTR, isaretGecerli, ileriGunMu, KOD_DESENI } from "../functions/_lib/kurallar.js";
+
+const K1 = "abcdefghijklmnopqrstuv";
+const K2 = "ABCDEFGHIJKLMNOPQRSTU_";
+const SIMDI = "2026-11-30T09:00:00Z";
+
+function ortam(simdi = SIMDI) { return { DB: sahteD1(), SIMDI: simdi }; }
+function post(govde, ham) {
+  return new Request("https://x/api", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: ham ?? JSON.stringify(govde),
+  });
+}
+async function ip(env, g, ham) {
+  const r = await isaretPost({ request: post(g, ham), env });
+  return [r.status, await r.json(), r];
+}
+async function cek(env, g, ham) {
+  const r = await cekPost({ request: post(g, ham), env });
+  return [r.status, await r.json(), r];
+}
+async function al(env, k) {
+  const r = await isaretGet({ request: new Request("https://x/api/isaret?k=" + k), env });
+  return [r.status, await r.json()];
+}
+
+test("kurallar: saf işlevler", () => {
+  assert.ok(KOD_DESENI.test(K1));
+  assert.equal(bugunTR(new Date("2026-11-30T21:30:00Z")), "2026-12-01");
+  assert.equal(isaretGecerli({ k: K1, g: 0, d: "2026-11-30", t: 1 }), null);
+  assert.equal(isaretGecerli({ k: K1, g: 1.5, d: "2026-11-30", t: 1 }), null);
+  assert.equal(isaretGecerli({ k: K1, g: 1, d: "2026-13-40", t: 1 }), null);
+  assert.deepEqual(isaretGecerli({ k: K1, g: 3, d: "2026-11-30", t: 0 }), { k: K1, g: 3, d: "2026-11-30", t: 0 });
+  assert.equal(ileriGunMu("2026-12-02", new Date("2026-11-30T21:30:00Z")), true);
+});
+
+test("geçerli işaret 200 ve JSON başlığı", async () => {
+  const env = ortam();
+  const [s, j, r] = await ip(env, { k: K1, g: 5, d: "2026-11-30", t: 1 });
+  assert.equal(s, 200);
+  assert.equal(j.ok, true);
+  assert.equal(j.zaman, "2026-11-30T09:00:00.000Z");
+  assert.equal(r.headers.get("content-type"), "application/json; charset=utf-8");
+});
+
+test("yanlış kod deseni 400, t=2 400, JSON olmayan 400", async () => {
+  const env = ortam();
+  let [s, j] = await ip(env, { k: "kisa", g: 5, d: "2026-11-30", t: 1 });
+  assert.equal(s, 400); assert.deepEqual(j, { hata: "gecersiz" });
+  [s] = await ip(env, { k: K1, g: 5, d: "2026-11-30", t: 2 });
+  assert.equal(s, 400);
+  [s] = await ip(env, null, "bu json degil");
+  assert.equal(s, 400);
+});
+
+test("2 KB gövde 413", async () => {
+  const env = ortam();
+  const [s] = await ip(env, null, JSON.stringify({ k: K1, g: 1, d: "2026-11-30", t: 1, x: "a".repeat(2048) }));
+  assert.equal(s, 413);
+  const [s2] = await cek(env, null, "a".repeat(512 * 1024 + 1));
+  assert.equal(s2, 413);
+});
+
+test("ileri gün TR saatine göre", async () => {
+  const env = ortam("2026-11-30T21:30:00Z");
+  let [s, j] = await ip(env, { k: K1, g: 1, d: "2026-12-01", t: 1 });
+  assert.equal(s, 200);
+  [s, j] = await ip(env, { k: K1, g: 2, d: "2026-12-02", t: 1 });
+  assert.equal(s, 403); assert.deepEqual(j, { hata: "ileri" });
+});
+
+test("onaylı göreve yazış 409; onay kalkınca 200", async () => {
+  const env = ortam();
+  await ip(env, { k: K1, g: 7, d: "2026-11-30", t: 1 });
+  let [s] = await cek(env, { kodlar: [K1], onaylar: [[K1, 7, "2026-11-30", 1]] });
+  assert.equal(s, 200);
+  let [s2, j2] = await ip(env, { k: K1, g: 7, d: "2026-11-30", t: 0 });
+  assert.equal(s2, 409); assert.deepEqual(j2, { hata: "onayli" });
+  const [, a] = await al(env, K1);
+  assert.deepEqual(a.isaretler.map((x) => [x[0], x[1], x[2]]), [[7, 1, 1]]);
+  await cek(env, { kodlar: [K1], onaylar: [[K1, 7, "2026-11-30", 0]] });
+  [s2] = await ip(env, { k: K1, g: 7, d: "2026-11-30", t: 0 });
+  assert.equal(s2, 200);
+  const [, b] = await al(env, K1);
+  assert.equal(b.isaretler[0][1], 0);
+});
+
+test("iki cihaz: t=1 sonra t=0 -> GET tamam=0", async () => {
+  const env = ortam();
+  await ip(env, { k: K1, g: 3, d: "2026-11-30", t: 1 });
+  await ip(env, { k: K1, g: 3, d: "2026-11-30", t: 0 });
+  const [, a] = await al(env, K1);
+  assert.equal(a.isaretler.length, 1);
+  assert.equal(a.isaretler[0][0], 3);
+  assert.equal(a.isaretler[0][1], 0);
+});
+
+test("GET geçersiz kod 400", async () => {
+  const env = ortam();
+  const [s] = await al(env, "kisa");
+  assert.equal(s, 400);
+});
+
+test("cek: onaylar uygulanır, işaretler döner, bilinmeyen kod boş", async () => {
+  const env = ortam();
+  await ip(env, { k: K1, g: 1, d: "2026-11-30", t: 1 });
+  await ip(env, { k: K1, g: 2, d: "2026-11-30", t: 0 });
+  const [s, j] = await cek(env, {
+    kodlar: [K1, K2],
+    onaylar: [[K1, 1, "2026-11-30", 1], [K2, 9, "2026-11-30", 1]],
+  });
+  assert.equal(s, 200);
+  const by = Object.fromEntries(j.isaretler.map((x) => [x[0] + ":" + x[1], x]));
+  assert.equal(by[K1 + ":1"][2], 1);
+  assert.equal(by[K1 + ":2"][2], 0);
+  assert.ok(by[K1 + ":2"][3]);
+  assert.equal(by[K2 + ":9"], undefined);
+  const satir = await env.DB.prepare("SELECT tamam, onayli, zaman FROM isaret WHERE kod=? AND gorev=9").bind(K2).first();
+  assert.deepEqual(satir, { tamam: 0, onayli: 1, zaman: null });
+  const [, bos] = await cek(env, { kodlar: ["zzzzzzzzzzzzzzzzzzzzzz"], onaylar: [] });
+  assert.deepEqual(bos, { isaretler: [] });
+});
+
+test("cek: onay mevcut satırın tamam/zaman değerini değiştirmez; kötü satır 400", async () => {
+  const env = ortam();
+  await ip(env, { k: K1, g: 4, d: "2026-11-30", t: 1 });
+  const once = await env.DB.prepare("SELECT tamam, zaman FROM isaret WHERE kod=? AND gorev=4").bind(K1).first();
+  await cek(env, { kodlar: [], onaylar: [[K1, 4, "2026-11-30", 1]] });
+  const sonra = await env.DB.prepare("SELECT tamam, zaman FROM isaret WHERE kod=? AND gorev=4").bind(K1).first();
+  assert.deepEqual(sonra, once);
+  const [s] = await cek(env, { kodlar: [], onaylar: [[K1, 4, "2026-11-30", 5]] });
+  assert.equal(s, 400);
+  const [s2] = await cek(env, { kodlar: "x", onaylar: [] });
+  assert.equal(s2, 400);
+});
+
+test("60 günlük saklama: 61 günlük silinir, 59 günlük kalır", async () => {
+  const env = ortam();
+  const gun = (n) => new Date(Date.parse(SIMDI) - n * 86400000).toISOString();
+  const ekle = (g, n) => env.DB.prepare(
+    "INSERT INTO isaret (kod, gorev, tarih, tamam, onayli, zaman, degisme) VALUES (?,?,?,?,?,?,?)"
+  ).bind(K2, g, "2026-10-01", 1, 0, gun(n), gun(n)).run();
+  await ekle(1, 61); await ekle(2, 59);
+  await al(env, K1);
+  const kalan = await env.DB.prepare("SELECT gorev FROM isaret WHERE kod=?").bind(K2).all();
+  assert.deepEqual(kalan.results.map((x) => x.gorev), [2]);
+});
+
+test("şema sütunları birebir; IP/user-agent saklanmaz", async () => {
+  const env = ortam();
+  const r = new Request("https://x/api/isaret", {
+    method: "POST",
+    headers: { "content-type": "application/json", "user-agent": "GIZLI-UA", "cf-connecting-ip": "203.0.113.9" },
+    body: JSON.stringify({ k: K1, g: 1, d: "2026-11-30", t: 1 }),
+  });
+  const yanit = await isaretPost({ request: r, env });
+  const metin = await yanit.text();
+  assert.ok(!metin.includes("GIZLI-UA") && !metin.includes("203.0.113.9"));
+  const sut = env.DB._db.prepare("PRAGMA table_info(isaret)").all().map((c) => c.name);
+  assert.deepEqual(sut, ["kod", "gorev", "tarih", "tamam", "onayli", "zaman", "degisme"]);
+  const tum = JSON.stringify(env.DB._db.prepare("SELECT * FROM isaret").all());
+  assert.ok(!tum.includes("GIZLI-UA") && !tum.includes("203.0.113.9"));
+});
