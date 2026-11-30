@@ -7,9 +7,11 @@ const SEMA = new URL("../sema.sql", import.meta.url);
 export function sahteD1() {
   const db = new DatabaseSync(":memory:");
   db.exec(readFileSync(SEMA, "utf8"));
-  return {
+  const d1 = {
     _db: db,
+    sorgu: 0,
     prepare(sql) {
+      d1.sorgu++;
       const st = db.prepare(sql);
       let args = [];
       const nesne = {
@@ -24,4 +26,5 @@ export function sahteD1() {
       return nesne;
     },
   };
+  return d1;
 }

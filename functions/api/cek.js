@@ -33,20 +33,29 @@ export async function onRequestPost(context) {
   }
 
   const zaman = now.toISOString();
-  const sql =
-    "INSERT INTO isaret (kod, gorev, tarih, tamam, onayli, zaman, degisme) VALUES (?, ?, ?, 0, ?, NULL, ?) " +
-    "ON CONFLICT(kod, gorev) DO UPDATE SET onayli = excluded.onayli, degisme = excluded.degisme";
-  for (const [k, gorev, d, onayli] of g.onaylar) {
-    await env.DB.prepare(sql).bind(k, gorev, d, onayli, zaman).run();
+  // Sabit sayıda sorgu: tüm onaylar tek ifadede, tüm kodlar tek okumada.
+  if (g.onaylar.length > 0) {
+    await env.DB
+      .prepare(
+        "INSERT INTO isaret (kod, gorev, tarih, tamam, onayli, zaman, degisme) " +
+        "SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]'), 0, " +
+        "json_extract(value, '$[3]'), NULL, ? FROM json_each(?) WHERE true " +
+        "ON CONFLICT(kod, gorev) DO UPDATE SET onayli = excluded.onayli, degisme = excluded.degisme"
+      )
+      .bind(zaman, JSON.stringify(g.onaylar))
+      .run();
   }
 
   const isaretler = [];
-  for (const k of g.kodlar) {
+  if (g.kodlar.length > 0) {
     const { results } = await env.DB
-      .prepare("SELECT gorev, tamam, zaman FROM isaret WHERE kod = ? AND (tamam = 1 OR zaman IS NOT NULL) ORDER BY gorev")
-      .bind(k)
+      .prepare(
+        "SELECT kod, gorev, tamam, zaman FROM isaret " +
+        "WHERE kod IN (SELECT value FROM json_each(?)) AND (tamam = 1 OR zaman IS NOT NULL) ORDER BY kod, gorev"
+      )
+      .bind(JSON.stringify(g.kodlar))
       .all();
-    for (const r of results) isaretler.push([k, r.gorev, r.tamam, r.zaman]);
+    for (const r of results) isaretler.push([r.kod, r.gorev, r.tamam, r.zaman]);
   }
   return yanit({ isaretler });
 }

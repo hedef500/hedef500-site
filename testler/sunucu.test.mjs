@@ -167,3 +167,23 @@ test("şema sütunları birebir; IP/user-agent saklanmaz", async () => {
   const tum = JSON.stringify(env.DB._db.prepare("SELECT * FROM isaret").all());
   assert.ok(!tum.includes("GIZLI-UA") && !tum.includes("203.0.113.9"));
 });
+
+test("her uç en çok 5 sorgu (5000 onay, 2000 kod)", async () => {
+  const env = ortam();
+  const kod = (i) => "K" + String(i).padStart(21, "0");
+  const kodlar = Array.from({ length: 2000 }, (_, i) => kod(i));
+  const onaylar = Array.from({ length: 5000 }, (_, i) => [kod(i % 2000), i + 1, "2026-11-30", 1]);
+  env.DB.sorgu = 0;
+  const [s, j] = await cek(env, { kodlar, onaylar });
+  assert.equal(s, 200);
+  assert.ok(env.DB.sorgu <= 5, "cek sorgu: " + env.DB.sorgu);
+  assert.equal(j.isaretler.length, 0);
+  const n = env.DB._db.prepare("SELECT COUNT(*) AS n FROM isaret").get().n;
+  assert.equal(Number(n), 5000);
+  env.DB.sorgu = 0;
+  await ip(env, { k: K1, g: 1, d: "2026-11-30", t: 1 });
+  assert.ok(env.DB.sorgu <= 5, "isaret POST sorgu: " + env.DB.sorgu);
+  env.DB.sorgu = 0;
+  await al(env, K1);
+  assert.ok(env.DB.sorgu <= 5, "isaret GET sorgu: " + env.DB.sorgu);
+});
