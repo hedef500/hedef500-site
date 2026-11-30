@@ -1,12 +1,12 @@
 import {
-  KOD_DESENI, tarihGecerli, gorevGecerli, simdi, yanit, govdeOku, eskileriSil,
+  KOD_DESENI, tarihGecerli, gorevGecerli, simdi, yanit, govdeOku, eskileriSil, guvenli,
 } from "../_lib/kurallar.js";
 
 const SINIR = 512 * 1024;
 const EN_COK_KOD = 2000;
 const EN_COK_ONAY = 5000;
 
-export async function onRequestPost(context) {
+export const onRequestPost = guvenli(async (context) => {
   const { request, env } = context;
   const now = simdi(env);
   await eskileriSil(env, now);
@@ -58,4 +58,4 @@ export async function onRequestPost(context) {
     for (const r of results) isaretler.push([r.kod, r.gorev, r.tamam, r.zaman]);
   }
   return yanit({ isaretler });
-}
+});

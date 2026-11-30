@@ -8,3 +8,5 @@ CREATE TABLE IF NOT EXISTS isaret (
   degisme TEXT NOT NULL,
   PRIMARY KEY (kod, gorev)
 );
+
+CREATE INDEX IF NOT EXISTS isaret_degisme ON isaret(degisme);

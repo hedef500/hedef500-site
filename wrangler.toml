@@ -2,9 +2,8 @@ name = "hedef500"
 pages_build_output_dir = "site"
 compatibility_date = "2026-11-01"
 
-# Gözlem kapalı: istek günlüğü (IP, user-agent vb.) tutulmaz.
-[observability]
-enabled = false
+# Pages Functions kalıcı günlük tutmaz; Workers Logs / Logpush AÇILMAMALI
+# (dağıtım görevi panelden doğrular). [observability] bloğu Pages'te desteklenmez.
 
 [[d1_databases]]
 binding = "DB"

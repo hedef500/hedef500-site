@@ -54,7 +54,7 @@ export async function govdeOku(request, sinir) {
   const bildirilen = Number(request.headers.get("content-length"));
   if (Number.isFinite(bildirilen) && bildirilen > sinir) return { yanit: yanit({ hata: "buyuk" }, 413) };
   const metin = await request.text();
-  if (metin.length > sinir) return { yanit: yanit({ hata: "buyuk" }, 413) };
+  if (new TextEncoder().encode(metin).length > sinir) return { yanit: yanit({ hata: "buyuk" }, 413) };
   try {
     return { govde: JSON.parse(metin) };
   } catch {
@@ -69,4 +69,15 @@ export async function eskileriSil(env, now) {
     .prepare("DELETE FROM isaret WHERE rowid IN (SELECT rowid FROM isaret WHERE degisme < ? LIMIT 200)")
     .bind(sinir)
     .run();
+}
+
+// Beklenmeyen D1/çalışma zamanı hatalarında günlük tutmadan JSON 500 döner.
+export function guvenli(isleyici) {
+  return async (context) => {
+    try {
+      return await isleyici(context);
+    } catch {
+      return yanit({ hata: "sunucu" }, 500);
+    }
+  };
 }

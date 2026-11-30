@@ -1,10 +1,10 @@
 import {
-  KOD_DESENI, isaretGecerli, ileriGunMu, simdi, yanit, govdeOku, eskileriSil,
+  KOD_DESENI, isaretGecerli, ileriGunMu, simdi, yanit, govdeOku, eskileriSil, guvenli,
 } from "../_lib/kurallar.js";
 
 const SINIR = 1024;
 
-export async function onRequestPost(context) {
+export const onRequestPost = guvenli(async (context) => {
   const { request, env } = context;
   const now = simdi(env);
   await eskileriSil(env, now);
@@ -15,25 +15,21 @@ export async function onRequestPost(context) {
   if (!is) return yanit({ hata: "gecersiz" }, 400);
   if (ileriGunMu(is.d, now)) return yanit({ hata: "ileri" }, 403);
 
-  const var_ = await env.DB
-    .prepare("SELECT onayli FROM isaret WHERE kod = ? AND gorev = ?")
-    .bind(is.k, is.g)
-    .first();
-  if (var_ && var_.onayli === 1) return yanit({ hata: "onayli" }, 409);
-
   const zaman = now.toISOString();
-  await env.DB
+  // Tek ifade: onaylı satıra yazış yarışsa bile engellenir; mevcut satırın tarihi korunur.
+  const sonuc = await env.DB
     .prepare(
       "INSERT INTO isaret (kod, gorev, tarih, tamam, onayli, zaman, degisme) VALUES (?, ?, ?, ?, 0, ?, ?) " +
-      "ON CONFLICT(kod, gorev) DO UPDATE SET tarih = excluded.tarih, tamam = excluded.tamam, " +
-      "zaman = excluded.zaman, degisme = excluded.degisme"
+      "ON CONFLICT(kod, gorev) DO UPDATE SET tamam = excluded.tamam, zaman = excluded.zaman, " +
+      "degisme = excluded.degisme WHERE isaret.onayli = 0"
     )
     .bind(is.k, is.g, is.d, is.t, zaman, zaman)
     .run();
+  if (sonuc.meta.changes === 0) return yanit({ hata: "onayli" }, 409);
   return yanit({ ok: true, zaman });
-}
+});
 
-export async function onRequestGet(context) {
+export const onRequestGet = guvenli(async (context) => {
   const { request, env } = context;
   const now = simdi(env);
   await eskileriSil(env, now);
@@ -45,4 +41,4 @@ export async function onRequestGet(context) {
     .bind(k)
     .all();
   return yanit({ isaretler: results.map((r) => [r.gorev, r.tamam, r.onayli, r.zaman]) });
-}
+});

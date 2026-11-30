@@ -187,3 +187,53 @@ test("her uç en çok 5 sorgu (5000 onay, 2000 kod)", async () => {
   await al(env, K1);
   assert.ok(env.DB.sorgu <= 5, "isaret GET sorgu: " + env.DB.sorgu);
 });
+
+test("saklama silmesi degisme dizinini kullanır", () => {
+  const env = ortam();
+  const plan = env.DB._db
+    .prepare("EXPLAIN QUERY PLAN SELECT rowid FROM isaret WHERE degisme < ? LIMIT 200")
+    .all("2026-01-01T00:00:00.000Z")
+    .map((r) => r.detail).join(" ");
+  assert.match(plan, /isaret_degisme/);
+});
+
+test("onaylı satıra yazış tek ifadede engellenir (yarış yok)", async () => {
+  const env = ortam();
+  await ip(env, { k: K1, g: 8, d: "2026-11-30", t: 1 });
+  env.DB._db.prepare("UPDATE isaret SET onayli = 1 WHERE kod = ? AND gorev = 8").run(K1);
+  const [s, j] = await ip(env, { k: K1, g: 8, d: "2026-11-30", t: 0 });
+  assert.equal(s, 409); assert.deepEqual(j, { hata: "onayli" });
+  const sat = await env.DB.prepare("SELECT tamam FROM isaret WHERE kod = ? AND gorev = 8").bind(K1).first();
+  assert.equal(sat.tamam, 1);
+});
+
+test("çok baytlı gövde bayt olarak sınırlanır (413)", async () => {
+  const env = ortam();
+  // 600 x "ş" = 600 karakter ama 1200 bayt; iki katı ile 1 KB üstü
+  const govde = JSON.stringify({ k: K1, g: 1, d: "2026-11-30", t: 1, x: "ş".repeat(600) });
+  assert.ok(govde.length < 1024 && new TextEncoder().encode(govde).length > 1024);
+  const r = await isaretPost({ request: new Request("https://x/api", { method: "POST", body: govde }), env });
+  assert.equal(r.status, 413);
+});
+
+test("mevcut satırın tarihi değişmez", async () => {
+  const env = ortam();
+  await ip(env, { k: K1, g: 2, d: "2026-11-29", t: 1 });
+  await ip(env, { k: K1, g: 2, d: "2026-11-30", t: 0 });
+  const sat = await env.DB.prepare("SELECT tarih, tamam FROM isaret WHERE kod = ? AND gorev = 2").bind(K1).first();
+  assert.deepEqual(sat, { tarih: "2026-11-29", tamam: 0 });
+});
+
+test("D1 hatası JSON 500 sunucu", async () => {
+  const env = { SIMDI: SIMDI, DB: { prepare() { throw new Error("d1 coktu"); } } };
+  for (const f of [
+    () => isaretPost({ request: post({ k: K1, g: 1, d: "2026-11-30", t: 1 }), env }),
+    () => isaretGet({ request: new Request("https://x/api/isaret?k=" + K1), env }),
+    () => cekPost({ request: post({ kodlar: [], onaylar: [] }), env }),
+  ]) {
+    const r = await f();
+    assert.equal(r.status, 500);
+    assert.equal(r.headers.get("content-type"), "application/json; charset=utf-8");
+    assert.deepEqual(await r.json(), { hata: "sunucu" });
+  }
+});
