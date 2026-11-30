@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Haftalık Çalışma Programım</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0E1E3A">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+<header class="ust">
+  <h1>Haftalık Çalışma Programım</h1>
+  <p id="hafta-bilgi" class="alt" hidden></p>
+</header>
+<main>
+  <p id="bildirim" class="bildirim" role="status" aria-live="polite" hidden></p>
+  <p id="yardim" class="yardim" hidden>Programındaki QR kodu okut ya da koçunun gönderdiği bağlantıyı aç.</p>
+  <p id="hata" class="yardim hata" hidden>Bu bağlantı okunamadı. Koçundan yeni bir QR kod ya da bağlantı iste.</p>
+  <section id="gunler" aria-label="Günlük görevler"></section>
+  <section id="haftalarim" class="haftalarim" hidden>
+    <h2>Haftalarım</h2>
+    <ul id="hafta-listesi"></ul>
+  </section>
+</main>
+<footer class="alt-bilgi">
+  <p>Bu sayfa adını, okulunu ya da telefonunu bilmez. Görevlerin yalnızca senin telefonunda görünür ve hiçbir sunucuya gönderilmez. İşaretlediğinde yalnızca sana özel rastgele bir kod ile görevin numarası gönderilir; koçun bunları kendi bilgisayarında görür. Kayıtlar en geç 60 gün sonra silinir.</p>
+</footer>
+<script type="module" src="sayfa.js"></script>
+</body>
+</html>

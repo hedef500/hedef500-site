@@ -1,0 +1,66 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import {
+  yukuCoz, bugunTR, gunKilitli, gorevTarihi, kuyrukBirlestir, gunAdi,
+} from "../p/cekirdek.js";
+import { bugunTR as sunucuBugunTR } from "../functions/_lib/kurallar.js";
+
+const [yuk, beklenen] = readFileSync(new URL("./ornek_baglanti.txt", import.meta.url), "utf8").split("\n");
+
+test("yukuCoz: Python yuk_coz ile aynı yapı", async () => {
+  assert.deepEqual(await yukuCoz(yuk), JSON.parse(beklenen));
+});
+
+test("yukuCoz: bozuk yük reddedilir", async () => {
+  await assert.rejects(() => yukuCoz("bozuk!!"));
+});
+
+test("bugunTR: UTC+3", () => {
+  assert.equal(bugunTR(new Date("2026-11-30T21:30:00Z")), "2026-12-01");
+  assert.equal(bugunTR(new Date("2026-11-30T20:59:00Z")), "2026-11-30");
+});
+
+test("bugunTR sunucudakiyle aynı", () => {
+  for (const s of ["2026-11-30T21:00:00Z", "2026-12-31T20:59:59Z", "2027-01-01T00:00:00Z", "2026-03-01T12:00:00Z"]) {
+    assert.equal(bugunTR(new Date(s)), sunucuBugunTR(new Date(s)));
+  }
+});
+
+test("gunKilitli", () => {
+  assert.equal(gunKilitli("2026-12-02", "2026-12-01"), true);
+  assert.equal(gunKilitli("2026-12-01", "2026-12-01"), false);
+  assert.equal(gunKilitli("2026-11-30", "2026-12-01"), false);
+});
+
+test("gorevTarihi", () => {
+  assert.equal(gorevTarihi("2026-11-30", 0), "2026-11-30");
+  assert.equal(gorevTarihi("2026-11-30", 6), "2026-12-06");
+  assert.equal(gorevTarihi("2026-12-28", 6), "2027-01-03");
+});
+
+test("gunAdi: gerçek haftaiçi sırasıyla", () => {
+  assert.equal(gunAdi("2026-11-30"), "Pazartesi");
+  assert.equal(gunAdi("2026-12-06"), "Pazar");
+});
+
+test("kuyrukBirlestir: yeni kuyruk kazanır, onaylıya ait atılır", () => {
+  const sunucu = new Map([
+    [1, { t: 0, onayli: 0, zaman: "2026-11-30T08:00:00.000Z" }],
+    [2, { t: 1, onayli: 1, zaman: "2026-11-30T08:00:00.000Z" }],
+    [3, { t: 1, onayli: 0, zaman: "2026-11-30T10:00:00.000Z" }],
+  ]);
+  const kuyruk = [
+    { g: 1, t: 1, zaman: "2026-11-30T09:00:00.000Z" }, // daha yeni -> kazanır
+    { g: 2, t: 0, zaman: "2026-11-30T09:00:00.000Z" }, // onaylı -> atılır
+    { g: 3, t: 0, zaman: "2026-11-30T09:00:00.000Z" }, // sunucu daha yeni -> sunucu kalır
+    { g: 4, t: 1, zaman: "2026-11-30T09:00:00.000Z" }, // sunucuda yok
+  ];
+  const s = kuyrukBirlestir(sunucu, kuyruk);
+  assert.equal(s.get(1).t, 1);
+  assert.equal(s.get(2).t, 1);
+  assert.equal(s.get(2).onayli, 1);
+  assert.equal(s.get(3).t, 1);
+  assert.equal(s.get(4).t, 1);
+  assert.equal(sunucu.get(1).t, 0, "girdi değişmez");
+});

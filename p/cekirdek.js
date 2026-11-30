@@ -1,0 +1,64 @@
+// Öğrenci sayfasının saf çekirdeği (DOM yok): yük çözme, tarih ve kuyruk kuralları.
+// Yük biçimi: LGS Koçluk Programı / kocluk/ogrenci_baglanti.py (v1).
+
+const DERSLER = ["TUR", "MAT", "FEN", "INK", "DIN", "ING"];
+const VARSAYILAN = [0, 0, -1, -1, "", -1, 0, 0, ""];
+const TR_KAYMA_MS = 3 * 3600 * 1000; // Türkiye saati sabit UTC+3 (sunucudaki kurallar.js ile aynı)
+const GUN_ADLARI = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
+
+function b64urlBayt(s) {
+  const b = atob(s.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (s.length % 4)) % 4));
+  const out = new Uint8Array(b.length);
+  for (let i = 0; i < b.length; i++) out[i] = b.charCodeAt(i);
+  return out;
+}
+
+// base64url -> ham deflate -> JSON; Python yuk_coz ile aynı genişletilmiş yapıyı döndürür.
+export async function yukuCoz(yuk) {
+  if (typeof yuk !== "string" || !/^[A-Za-z0-9_-]+$/.test(yuk)) throw new Error("gecersiz yuk");
+  const akis = new Blob([b64urlBayt(yuk)]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+  const metin = await new Response(akis).text();
+  const d = JSON.parse(metin);
+  if (!d || d.v !== 1 || !Array.isArray(d.t)) throw new Error("gecersiz yuk");
+  let onceki = 0;
+  d.t = d.t.map((g) => {
+    const t = g.concat(VARSAYILAN.slice(g.length));
+    t[0] += onceki;
+    onceki = t[0];
+    t[2] = t[2] >= 0 ? DERSLER[t[2]] : "";
+    return t;
+  });
+  return d;
+}
+
+export function bugunTR(now) {
+  return new Date(now.getTime() + TR_KAYMA_MS).toISOString().slice(0, 10);
+}
+
+export function gunKilitli(gorevTarihiStr, bugun) {
+  return gorevTarihiStr > bugun;
+}
+
+export function gorevTarihi(haftaISO, gun) {
+  const t = new Date(haftaISO + "T00:00:00Z");
+  t.setUTCDate(t.getUTCDate() + gun);
+  return t.toISOString().slice(0, 10);
+}
+
+export function gunAdi(tarih) {
+  return GUN_ADLARI[new Date(tarih + "T00:00:00Z").getUTCDay()];
+}
+
+// Sunucu durumu (g -> {t, onayli, zaman}) ile telefondaki bekleyen işaretleri birleştirir.
+// Kuyruktaki daha yeni işaret öne geçer; onaylı göreve ait kuyruk kaydı atılır.
+export function kuyrukBirlestir(sunucu, kuyruk) {
+  const sonuc = new Map();
+  for (const [g, v] of sunucu) sonuc.set(g, { ...v });
+  for (const k of kuyruk) {
+    const s = sonuc.get(k.g);
+    if (s && s.onayli) continue;
+    if (s && s.zaman && s.zaman >= k.zaman) continue;
+    sonuc.set(k.g, { t: k.t, onayli: 0, zaman: k.zaman });
+  }
+  return sonuc;
+}

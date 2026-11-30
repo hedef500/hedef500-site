@@ -1,0 +1,220 @@
+import { yukuCoz, bugunTR, gunKilitli, gorevTarihi, gunAdi, kuyrukBirlestir } from "./cekirdek.js";
+
+const HAFTA_ANAHTAR = "h500_haftalar";
+const KUYRUK_ANAHTAR = "h500_kuyruk";
+const EN_COK_HAFTA = 26;
+const DERS_ADI = { TUR: "Türkçe", MAT: "Matematik", FEN: "Fen Bilimleri", INK: "İnkılap Tarihi", DIN: "Din Kültürü", ING: "İngilizce" };
+const MSG_KILIT = "Günü gelince işaretleyebilirsin";
+const MSG_ONAY = "Koçun onayladı ✓";
+const MSG_KAYIT = "kaydedildi ✓";
+const MSG_OFFLINE = "İnternet yok — işaretlerin telefonunda bekliyor, bağlanınca gönderilecek.";
+
+const $ = (id) => document.getElementById(id);
+
+// ---- localStorage (özel modda bozulmasın) ----
+function oku(anahtar, varsayilan) {
+  try {
+    const v = JSON.parse(localStorage.getItem(anahtar));
+    return Array.isArray(v) ? v : varsayilan;
+  } catch { return varsayilan; }
+}
+function yaz(anahtar, deger) {
+  try { localStorage.setItem(anahtar, JSON.stringify(deger)); } catch { /* depolama yok */ }
+}
+
+let hafta = null;       // çözülmüş yük
+let durum = new Map();  // g -> {t, onayli, zaman}
+let tepki = new Map();  // g -> {metin, red}
+let hataGoster = false;
+
+function haftaKaydet(yuk, h) {
+  const liste = oku(HAFTA_ANAHTAR, []).filter((x) => x && x.yuk !== yuk && x.h !== h);
+  liste.unshift({ yuk, h, eklenme: new Date().toISOString() });
+  yaz(HAFTA_ANAHTAR, liste.slice(0, EN_COK_HAFTA));
+}
+
+function bildir(metin) {
+  const e = $("bildirim");
+  e.textContent = metin || "";
+  e.hidden = !metin;
+}
+
+function ggAa(tarih) { return tarih.slice(8, 10) + "." + tarih.slice(5, 7); }
+
+function el(etiket, sinif, metin) {
+  const e = document.createElement(etiket);
+  if (sinif) e.className = sinif;
+  if (metin !== undefined) e.textContent = metin;
+  return e;
+}
+
+// ---- çizim ----
+function ciz() {
+  const gunler = $("gunler");
+  gunler.replaceChildren();
+  const liste = oku(HAFTA_ANAHTAR, []);
+  $("yardim").hidden = true;
+  $("hata").hidden = true;
+  if (!hafta) {
+    $("hafta-bilgi").hidden = true;
+    $("hata").hidden = !hataGoster;
+    $("yardim").hidden = hataGoster || liste.length > 0;
+  } else {
+    const bas = hafta.h;
+    $("hafta-bilgi").textContent = ggAa(bas) + " – " + ggAa(gorevTarihi(bas, 6)) + " haftası";
+    $("hafta-bilgi").hidden = false;
+    const bugun = bugunTR(new Date());
+    for (let gun = 0; gun < 7; gun++) {
+      const gorevler = hafta.t.filter((g) => g[1] === gun);
+      if (!gorevler.length) continue;
+      const tarih = gorevTarihi(bas, gun);
+      const kilitli = gunKilitli(tarih, bugun);
+      const kutu = el("div", "gun" + (tarih === bugun ? " bugun" : ""));
+      const baslik = el("div", "gun-baslik", gunAdi(tarih));
+      baslik.append(el("small", "", ggAa(tarih)));
+      if (tarih === bugun) baslik.append(el("span", "gun-etiket", "Bugün"));
+      kutu.append(baslik);
+      if (kilitli) kutu.append(el("p", "gun-not", MSG_KILIT));
+      for (const g of gorevler) kutu.append(gorevCiz(g, tarih, kilitli));
+      gunler.append(kutu);
+    }
+  }
+  haftalarimCiz(liste);
+}
+
+function gorevCiz(g, tarih, kilitli) {
+  const [id, , ders, konuI, alt, etkI, sure, soru, aciklama] = g;
+  const d = durum.get(id) || { t: 0, onayli: 0 };
+  const konu = konuI >= 0 ? hafta.K[konuI] : "";
+  const etkinlik = etkI >= 0 ? hafta.E[etkI] : "";
+  const b = el("button", "gorev" + (d.onayli ? " onayli" : "") + (kilitli ? " kilitli" : ""));
+  b.type = "button";
+  b.setAttribute("role", "checkbox");
+  b.setAttribute("aria-checked", d.t ? "true" : "false");
+  if (kilitli) b.setAttribute("aria-disabled", "true");
+  b.append(el("span", "kutu"));
+  const m = el("span", "metin");
+  if (ders) m.append(el("span", "ders", DERS_ADI[ders] || ders));
+  m.append(el("b", "", konu || etkinlik || "Görev"));
+  if (alt) m.append(el("span", "alt-baslik", "› " + alt));
+  const ek = [];
+  if (konu && etkinlik) ek.push(etkinlik);
+  if (sure) ek.push(sure + " dk");
+  if (soru) ek.push(soru + " soru");
+  if (ek.length) m.append(el("span", "detay", ek.join(" • ")));
+  if (aciklama) m.append(el("span", "acik", aciklama));
+  const t = tepki.get(id);
+  if (d.onayli) m.append(el("span", "durum", MSG_ONAY));
+  else if (t) m.append(el("span", "durum" + (t.red ? " red" : ""), t.metin));
+  b.append(m);
+  b.addEventListener("click", () => dokun(id, tarih, kilitli));
+  return b;
+}
+
+function haftalarimCiz(liste) {
+  $("haftalarim").hidden = !liste.length;
+  const ul = $("hafta-listesi");
+  ul.replaceChildren();
+  for (const w of liste) {
+    const li = document.createElement("li");
+    const b = el("button", "", ggAa(w.h) + " – " + ggAa(gorevTarihi(w.h, 6)) + " haftası");
+    b.type = "button";
+    if (hafta && hafta.h === w.h) b.setAttribute("aria-current", "true");
+    b.addEventListener("click", () => { location.hash = "#" + w.yuk; });
+    li.append(b);
+    ul.append(li);
+  }
+}
+
+// ---- ağ ----
+async function sunucuyuOku() {
+  if (!hafta) return;
+  const k = hafta.k;
+  try {
+    const r = await fetch("/api/isaret?k=" + encodeURIComponent(k), { cache: "no-store" });
+    if (!r.ok || !hafta || hafta.k !== k) return;
+    const j = await r.json();
+    const sunucu = new Map(j.isaretler.map(([g, t, o, z]) => [g, { t, onayli: o, zaman: z }]));
+    durum = kuyrukBirlestir(sunucu, oku(KUYRUK_ANAHTAR, []).filter((x) => x.k === k));
+    ciz();
+  } catch { /* çevrimdışı: yerel durum kalır */ }
+}
+
+function kuyrugaEkle(kayit) {
+  const q = oku(KUYRUK_ANAHTAR, []).filter((x) => !(x.g === kayit.g && x.k === kayit.k));
+  q.push(kayit);
+  yaz(KUYRUK_ANAHTAR, q);
+}
+
+function gonder(k, g, d, t) {
+  return fetch("/api/isaret", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ k, g, d, t }),
+  });
+}
+
+async function dokun(g, tarih, kilitli) {
+  if (kilitli) { tepki.set(g, { metin: MSG_KILIT, red: true }); ciz(); return; }
+  const onceki = durum.get(g) || { t: 0, onayli: 0 };
+  if (onceki.onayli) { ciz(); return; }
+  const yeni = onceki.t ? 0 : 1;
+  const zaman = new Date().toISOString();
+  const k = hafta.k;
+  durum.set(g, { t: yeni, onayli: 0, zaman });
+  tepki.delete(g);
+  ciz();
+  let r;
+  try { r = await gonder(k, g, tarih, yeni); } catch {
+    kuyrugaEkle({ k, g, d: tarih, t: yeni, zaman });
+    bildir(MSG_OFFLINE);
+    return;
+  }
+  if (!hafta || hafta.k !== k) return;
+  if (r.ok) { tepki.set(g, { metin: MSG_KAYIT, red: false }); bildir(""); }
+  else if (r.status === 403) { durum.set(g, onceki); tepki.set(g, { metin: MSG_KILIT, red: true }); }
+  else if (r.status === 409) { durum.set(g, { t: 1, onayli: 1 }); tepki.set(g, { metin: MSG_ONAY, red: false }); }
+  else { durum.set(g, onceki); tepki.set(g, { metin: "Şimdi kaydedilemedi, biraz sonra tekrar dene.", red: true }); }
+  ciz();
+}
+
+let bosaltiliyor = false;
+async function kuyruguBosalt() {
+  if (bosaltiliyor) return;
+  bosaltiliyor = true;
+  try {
+    for (const x of oku(KUYRUK_ANAHTAR, [])) {
+      let r;
+      try { r = await gonder(x.k, x.g, x.d, x.t); } catch { return; } // hâlâ çevrimdışı
+      if (r.status >= 500 || r.status === 413) continue; // sunucu sorunu: kuyrukta kalsın
+      // 200, 400, 403, 409: işlendi ya da hiç kabul edilmeyecek; kuyruktan çıkar
+      yaz(KUYRUK_ANAHTAR, oku(KUYRUK_ANAHTAR, []).filter((y) => !(y.g === x.g && y.k === x.k && y.zaman === x.zaman)));
+    }
+    if (!oku(KUYRUK_ANAHTAR, []).length) bildir("");
+  } finally { bosaltiliyor = false; }
+  await sunucuyuOku();
+}
+
+// ---- açılış ----
+async function ac() {
+  let yuk = location.hash.slice(1);
+  try { yuk = decodeURIComponent(yuk); } catch { /* olduğu gibi */ }
+  hafta = null; hataGoster = false; tepki = new Map(); durum = new Map();
+  if (yuk) {
+    try {
+      hafta = await yukuCoz(yuk);
+      haftaKaydet(yuk, hafta.h);
+    } catch { hataGoster = true; }
+  }
+  if (hafta) {
+    const q = oku(KUYRUK_ANAHTAR, []);
+    durum = kuyrukBirlestir(new Map(), q.filter((x) => x.k === hafta.k));
+    if (q.length) bildir(MSG_OFFLINE);
+  }
+  ciz();
+  await kuyruguBosalt();
+}
+
+window.addEventListener("hashchange", ac);
+window.addEventListener("online", kuyruguBosalt);
+ac();
