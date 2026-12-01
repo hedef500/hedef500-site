@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  yukuCoz, bugunTR, gunKilitli, gorevTarihi, kuyrukBirlestir, gunAdi, kuyruktanCikar, yukGecerli,
+  yukuCoz, bugunTR, gunKilitli, gorevTarihi, kuyrukBirlestir, gunAdi, kuyruktanCikar, yukGecerli, cozmeDestekli, gorevIsaretli,
 } from "../p/cekirdek.js";
 import { bugunTR as sunucuBugunTR } from "../functions/_lib/kurallar.js";
 
@@ -87,4 +87,30 @@ test("yukGecerli", async () => {
   assert.equal(yukGecerli({ ...iyi, t: undefined }), false);
   assert.equal(yukGecerli({ ...iyi, K: undefined }), false);
   assert.equal(yukGecerli(null), false);
+});
+
+test("cozmeDestekli: DecompressionStream / deflate-raw yoksa false", () => {
+  assert.equal(cozmeDestekli(), true, "Node 24 destekler");
+  assert.equal(cozmeDestekli({}), false);
+  assert.equal(cozmeDestekli({ DecompressionStream: class { constructor(b) { if (b !== "gzip") throw new TypeError(b); } } }), false);
+  assert.equal(cozmeDestekli({ DecompressionStream: class { constructor() {} } }), true);
+});
+
+test("gorevIsaretli: koç onayı öğrenci işaretlemese de işaretli gösterir", () => {
+  assert.equal(gorevIsaretli({ t: 0, onayli: 1 }), true);
+  assert.equal(gorevIsaretli({ t: 1, onayli: 0 }), true);
+  assert.equal(gorevIsaretli({ t: 0, onayli: 0 }), false);
+  assert.equal(gorevIsaretli(undefined), false);
+});
+
+test("öğrenci sayfası: eski tarayıcı iletisi ve gizlilik metni (tasarım 6.8)", () => {
+  const html = readFileSync(new URL("../p/index.html", import.meta.url), "utf8");
+  assert.match(html, /id="eski"[^>]*hidden>Tarayıcın bu sayfayı açmak için çok eski\. Telefonundaki tarayıcıyı güncelle ya da başka bir tarayıcıyla aç\.</);
+  const alt = html.slice(html.indexOf("<footer"), html.indexOf("</footer>"));
+  for (const parca of ["rastgele bir kod", "görevin numarası ve günü", "yapıldı / onaylandı", "işaret zamanı",
+    "son değişiklikten 60 gün sonra", "IP adresi", "kaydedilmez"]) assert.ok(alt.includes(parca), parca);
+  assert.ok(!/mesaj/i.test(alt), "mesajdan söz edilmez (Aşama 2)");
+  const site = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert.ok(site.includes("son değişiklikten 60 gün sonra silinir"));
+  assert.ok(site.includes("görev numarası ve günü (tarih)"));
 });

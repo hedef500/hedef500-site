@@ -33,8 +33,9 @@ export function ileriGunMu(d, now) {
   return d > bugunTR(now);
 }
 
+// Sabit "şimdi" (SIMDI) yalnızca test ortamında (TEST_MODU === "1") kullanılır; canlıda yok sayılır.
 export function simdi(env) {
-  if (env && env.SIMDI) {
+  if (env && env.TEST_MODU === "1" && env.SIMDI) {
     const t = new Date(env.SIMDI);
     if (!Number.isNaN(t.getTime())) return t;
   }

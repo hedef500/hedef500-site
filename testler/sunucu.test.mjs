@@ -3,13 +3,13 @@ import assert from "node:assert/strict";
 import { sahteD1 } from "./sahte_d1.mjs";
 import { onRequestPost as isaretPost, onRequestGet as isaretGet } from "../functions/api/isaret.js";
 import { onRequestPost as cekPost } from "../functions/api/cek.js";
-import { bugunTR, isaretGecerli, ileriGunMu, KOD_DESENI } from "../functions/_lib/kurallar.js";
+import { bugunTR, isaretGecerli, ileriGunMu, KOD_DESENI, simdi } from "../functions/_lib/kurallar.js";
 
 const K1 = "abcdefghijklmnopqrstuv";
 const K2 = "ABCDEFGHIJKLMNOPQRSTU_";
 const SIMDI = "2026-11-30T09:00:00Z";
 
-function ortam(simdi = SIMDI) { return { DB: sahteD1(), SIMDI: simdi }; }
+function ortam(simdi = SIMDI) { return { DB: sahteD1(), SIMDI: simdi, TEST_MODU: "1" }; }
 function post(govde, ham) {
   return new Request("https://x/api", {
     method: "POST",
@@ -225,7 +225,7 @@ test("mevcut satırın tarihi değişmez", async () => {
 });
 
 test("D1 hatası JSON 500 sunucu", async () => {
-  const env = { SIMDI: SIMDI, DB: { prepare() { throw new Error("d1 coktu"); } } };
+  const env = { SIMDI: SIMDI, TEST_MODU: "1", DB: { prepare() { throw new Error("d1 coktu"); } } };
   for (const f of [
     () => isaretPost({ request: post({ k: K1, g: 1, d: "2026-11-30", t: 1 }), env }),
     () => isaretGet({ request: new Request("https://x/api/isaret?k=" + K1), env }),
@@ -236,4 +236,23 @@ test("D1 hatası JSON 500 sunucu", async () => {
     assert.equal(r.headers.get("content-type"), "application/json; charset=utf-8");
     assert.deepEqual(await r.json(), { hata: "sunucu" });
   }
+});
+
+test("SIMDI yalnızca TEST_MODU=1 iken kullanılır", () => {
+  assert.equal(simdi({ SIMDI, TEST_MODU: "1" }).toISOString(), "2026-11-30T09:00:00.000Z");
+  for (const env of [{ SIMDI }, { SIMDI, TEST_MODU: "0" }, { SIMDI, TEST_MODU: 1 }, {}]) {
+    assert.ok(Math.abs(simdi(env).getTime() - Date.now()) < 60000, JSON.stringify(env));
+  }
+});
+
+test("cek: kodlar boşken (yalnız gönderim) okuma sorgusu yapılmaz", async () => {
+  const env = ortam();
+  await ip(env, { k: K1, g: 5, d: "2026-11-30", t: 1 });
+  env.DB.sorgu = 0;
+  const [s, j] = await cek(env, { kodlar: [], onaylar: [[K1, 5, "2026-11-30", 1]] });
+  assert.equal(s, 200);
+  assert.deepEqual(j, { isaretler: [] });
+  assert.equal(env.DB.sorgu, 2, "yalnız saklama silmesi + onay yazımı");
+  const sat = await env.DB.prepare("SELECT onayli FROM isaret WHERE kod = ? AND gorev = 5").bind(K1).first();
+  assert.equal(sat.onayli, 1);
 });

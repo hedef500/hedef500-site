@@ -1,4 +1,6 @@
-import { yukuCoz, bugunTR, gunKilitli, gorevTarihi, gunAdi, kuyrukBirlestir, kuyruktanCikar, yukGecerli } from "./cekirdek.js";
+import {
+  yukuCoz, bugunTR, gunKilitli, gorevTarihi, gunAdi, kuyrukBirlestir, kuyruktanCikar, yukGecerli, cozmeDestekli, gorevIsaretli,
+} from "./cekirdek.js";
 
 const HAFTA_ANAHTAR = "h500_haftalar";
 const KUYRUK_ANAHTAR = "h500_kuyruk";
@@ -26,6 +28,7 @@ let hafta = null;       // çözülmüş yük
 let durum = new Map();  // g -> {t, onayli, zaman}
 let tepki = new Map();  // g -> {metin, red}
 let hataGoster = false;
+let eskiTarayici = false; // bağlantıyı açmaya gereken DecompressionStream yok
 
 function haftaKaydet(yuk, h) {
   const liste = oku(HAFTA_ANAHTAR, []).filter((x) => x && x.yuk !== yuk && x.h !== h);
@@ -55,9 +58,11 @@ function ciz() {
   const liste = oku(HAFTA_ANAHTAR, []);
   $("yardim").hidden = true;
   $("hata").hidden = true;
+  $("eski").hidden = true;
   if (!hafta) {
     $("hafta-bilgi").hidden = true;
-    $("hata").hidden = !hataGoster;
+    $("hata").hidden = !hataGoster || eskiTarayici;
+    $("eski").hidden = !hataGoster || !eskiTarayici;
     $("yardim").hidden = hataGoster || liste.length > 0;
   } else {
     const bas = hafta.h;
@@ -90,7 +95,7 @@ function gorevCiz(g, tarih, kilitli) {
   const b = el("button", "gorev" + (d.onayli ? " onayli" : "") + (kilitli ? " kilitli" : ""));
   b.type = "button";
   b.setAttribute("role", "checkbox");
-  b.setAttribute("aria-checked", d.t ? "true" : "false");
+  b.setAttribute("aria-checked", gorevIsaretli(d) ? "true" : "false"); // koç onayladıysa da işaretli
   if (kilitli) b.setAttribute("aria-disabled", "true");
   b.append(el("span", "kutu"));
   const m = el("span", "metin");
@@ -202,8 +207,10 @@ async function kuyruguBosalt() {
 async function ac() {
   let yuk = location.hash.slice(1);
   try { yuk = decodeURIComponent(yuk); } catch { /* olduğu gibi */ }
-  hafta = null; hataGoster = false; tepki = new Map(); durum = new Map();
-  if (yuk) {
+  hafta = null; hataGoster = false; eskiTarayici = false; tepki = new Map(); durum = new Map();
+  if (yuk && !cozmeDestekli()) {
+    hataGoster = true; eskiTarayici = true;
+  } else if (yuk) {
     try {
       hafta = await yukuCoz(yuk);
       if (!yukGecerli(hafta)) { hafta = null; throw new Error("gecersiz"); }

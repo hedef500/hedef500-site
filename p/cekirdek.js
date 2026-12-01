@@ -77,3 +77,17 @@ export function yukGecerli(o) {
   if (typeof o.k !== "string" || !/^[A-Za-z0-9_-]{22}$/.test(o.k)) return false;
   return Array.isArray(o.t) && Array.isArray(o.K) && Array.isArray(o.E);
 }
+
+// Tarayıcı bağlantıyı açabilir mi (DecompressionStream + "deflate-raw")? Eski tarayıcıda false.
+export function cozmeDestekli(ortam = globalThis) {
+  try {
+    if (typeof ortam.DecompressionStream !== "function") return false;
+    new ortam.DecompressionStream("deflate-raw");
+    return true;
+  } catch { return false; }
+}
+
+// Görev işaretli mi görünür: öğrenci yaptım dediyse ya da koç onayladıysa (öğrenci hiç işaretlemese de).
+export function gorevIsaretli(d) {
+  return !!(d && (d.t || d.onayli));
+}
