@@ -8,5 +8,4 @@ compatibility_date = "2026-11-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "hedef500-isaret"
-# Kurulum görevi (wrangler d1 create sonrası) bu değeri doldurur.
-database_id = ""
+database_id = "ca3e2a50-b429-4181-941a-a7873ab3dd66"
