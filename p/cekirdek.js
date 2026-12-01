@@ -72,6 +72,15 @@ export function soruSayisiGecerli(metin) {
   return n <= 999 ? n : null;
 }
 
+// İşaretli (onaysız) görevde kutudaki yazı, sunucudaki sayıdan farklı geçerli bir sayıysa gönderilecek sayı; yoksa null.
+// Kutu yeniden çizilip "change" olayı kaybolsa bile yazılan sayı bu denetimle yakalanır (taslak gönderilmeden gösterilmez).
+export function gonderilecekAdet(taslakMetin, d) {
+  if (!d || !d.t || d.onayli || typeof taslakMetin !== "string") return null;
+  const n = soruSayisiGecerli(taslakMetin);
+  if (n === null) return null;
+  return n === (typeof d.adet === "number" ? d.adet : null) ? null : n;
+}
+
 // Başarılı gönderimden sonra aynı (kod, görev) için bekleyen bayat kayıtları kuyruktan çıkarır.
 export function kuyruktanCikar(kuyruk, k, g) {
   return kuyruk.filter((x) => !(x.k === k && x.g === g));

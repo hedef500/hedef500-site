@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  yukuCoz, bugunTR, gunKilitli, gorevTarihi, kuyrukBirlestir, gunAdi, kuyruktanCikar, yukGecerli, cozmeDestekli, gorevIsaretli, soruSayisiGecerli,
+  yukuCoz, bugunTR, gunKilitli, gorevTarihi, kuyrukBirlestir, gunAdi, kuyruktanCikar, yukGecerli, cozmeDestekli, gorevIsaretli, soruSayisiGecerli, gonderilecekAdet,
 } from "../p/cekirdek.js";
 import { bugunTR as sunucuBugunTR } from "../functions/_lib/kurallar.js";
 
@@ -140,4 +140,15 @@ test("kuyrukBirlestir: adet sunucudan gelir, kuyruktaki a kazanır", () => {
   assert.equal(s.get(1).adet, 35);
   assert.equal(s.get(2).adet, 30, "onaylıda sunucu adedi kalır");
   assert.equal(s.get(3).adet, null);
+});
+
+test("gonderilecekAdet: yazılmış ama gönderilmemiş sayıyı yakalar", () => {
+  assert.equal(gonderilecekAdet("45", { t: 1, onayli: 0, adet: 30 }), 45);   // işaretli, sunucuda 30
+  assert.equal(gonderilecekAdet("30", { t: 1, onayli: 0, adet: 30 }), null); // aynı: gönderilecek yok
+  assert.equal(gonderilecekAdet("30", { t: 1, onayli: 0, adet: null }), 30); // sayısız işaretin üstüne sayı
+  assert.equal(gonderilecekAdet("45", { t: 0, onayli: 0 }), null);           // işaretsiz: yalnız taslak
+  assert.equal(gonderilecekAdet("45", { t: 1, onayli: 1, adet: 30 }), null); // onaylı: kilitli
+  assert.equal(gonderilecekAdet("abc", { t: 1, onayli: 0, adet: 30 }), null);
+  assert.equal(gonderilecekAdet("1000", { t: 1, onayli: 0, adet: 30 }), null);
+  assert.equal(gonderilecekAdet("45", undefined), null);
 });

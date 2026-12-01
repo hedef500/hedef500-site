@@ -1,5 +1,5 @@
 import {
-  yukuCoz, bugunTR, gunKilitli, gorevTarihi, gunAdi, kuyrukBirlestir, kuyruktanCikar, yukGecerli, cozmeDestekli, gorevIsaretli, soruSayisiGecerli,
+  yukuCoz, bugunTR, gunKilitli, gorevTarihi, gunAdi, kuyrukBirlestir, kuyruktanCikar, yukGecerli, cozmeDestekli, gorevIsaretli, soruSayisiGecerli, gonderilecekAdet,
 } from "./cekirdek.js";
 
 const HAFTA_ANAHTAR = "h500_haftalar";
@@ -56,6 +56,9 @@ function el(etiket, sinif, metin) {
 // ---- çizim ----
 function ciz() {
   const gunler = $("gunler");
+  const odak = document.activeElement;
+  const odakId = odak && odak.dataset && odak.dataset.adet ? odak.dataset.adet : null;
+  const odakBas = odakId ? odak.selectionStart : null, odakSon = odakId ? odak.selectionEnd : null;
   gunler.replaceChildren();
   const liste = oku(HAFTA_ANAHTAR, []);
   $("yardim").hidden = true;
@@ -87,6 +90,13 @@ function ciz() {
     }
   }
   haftalarimCiz(liste);
+  if (odakId) { // yeniden çizim, yazmakta olan sayı kutusunun odağını almasın
+    const yeni = gunler.querySelector('input[data-adet="' + odakId + '"]');
+    if (yeni && !yeni.disabled) {
+      yeni.focus();
+      try { yeni.setSelectionRange(odakBas, odakSon); } catch { /* seçim desteklenmiyor */ }
+    }
+  }
 }
 
 function gorevCiz(g, tarih, kilitli) {
@@ -131,11 +141,13 @@ function adetCiz(id, tarih, kilitli, soru, d) {
   giris.pattern = "[0-9]*";
   giris.maxLength = 4;
   giris.autocomplete = "off";
+  giris.dataset.adet = String(id);
   giris.setAttribute("aria-label", "Çözdüğün soru sayısı");
   giris.value = taslak.has(id) ? taslak.get(id) : typeof d.adet === "number" ? String(d.adet) : d.onayli ? "" : String(soru);
   giris.disabled = !!d.onayli || kilitli;
   giris.addEventListener("input", () => { taslak.set(id, giris.value); });
   giris.addEventListener("change", () => adetDegisti(id, tarih, soru));
+  giris.addEventListener("blur", () => adetDegisti(id, tarih, soru)); // değişmemişse adetDegisti bir şey yapmaz
   satir.append(giris);
   return satir;
 }
@@ -213,7 +225,18 @@ async function adetDegisti(g, tarih, soru) {
   if (onceki.onayli || !onceki.t) return;
   const a = adetOku(g, soru);
   if (a === false) { tepki.set(g, { metin: MSG_SAYI, red: true }); ciz(); return; }
+  if (a === (typeof onceki.adet === "number" ? onceki.adet : null)) return; // sunucudakiyle aynı: gönderilecek yok
   await isaretle(g, tarih, 1, a, onceki);
+}
+
+// Sayfa gizlenirken / kapanırken: yazılmış ama gönderilmemiş sayıları (işaretli görevlerde) gönder.
+function taslaklariGonder() {
+  if (!hafta) return;
+  for (const [g, metin] of [...taslak]) {
+    const gorev = hafta.t.find((x) => x[0] === g);
+    if (!gorev || !(gorev[7] > 0)) continue;
+    if (gonderilecekAdet(metin, durum.get(g)) !== null) adetDegisti(g, gorevTarihi(hafta.h, gorev[1]), gorev[7]);
+  }
 }
 
 async function isaretle(g, tarih, yeni, a, onceki) {
@@ -282,4 +305,6 @@ async function ac() {
 
 window.addEventListener("hashchange", ac);
 window.addEventListener("online", kuyruguBosalt);
+window.addEventListener("pagehide", taslaklariGonder);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") taslaklariGonder(); });
 ac();
