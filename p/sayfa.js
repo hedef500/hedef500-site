@@ -132,7 +132,7 @@ function adetCiz(id, tarih, kilitli, soru, d) {
   giris.maxLength = 4;
   giris.autocomplete = "off";
   giris.setAttribute("aria-label", "Çözdüğün soru sayısı");
-  giris.value = taslak.has(id) ? taslak.get(id) : String(typeof d.adet === "number" ? d.adet : soru);
+  giris.value = taslak.has(id) ? taslak.get(id) : typeof d.adet === "number" ? String(d.adet) : d.onayli ? "" : String(soru);
   giris.disabled = !!d.onayli || kilitli;
   giris.addEventListener("input", () => { taslak.set(id, giris.value); });
   giris.addEventListener("change", () => adetDegisti(id, tarih, soru));
