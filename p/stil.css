@@ -26,8 +26,12 @@ main { max-width: 40rem; margin: 0 auto; padding: .75rem .75rem 1rem; }
 .gun-etiket { margin-left: auto; font-size: .8rem; font-weight: 600; }
 .gun-not { margin: 0; padding: .45rem .9rem; font-size: .85rem; color: var(--soluk); background: var(--uyari); }
 
-.gorev { display: flex; gap: .75rem; align-items: flex-start; width: 100%; padding: .8rem .9rem; border-top: 1px solid var(--cizgi); background: none; border-left: 0; border-right: 0; border-bottom: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; min-height: 3.5rem; }
-.gun-baslik + .gorev, .gun-not + .gorev { border-top: 0; }
+.gorev-kap { border-top: 1px solid var(--cizgi); }
+.gorev { display: flex; gap: .75rem; align-items: flex-start; width: 100%; padding: .8rem .9rem; border-top: 0; background: none; border-left: 0; border-right: 0; border-bottom: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; min-height: 3.5rem; }
+.gun-baslik + .gorev-kap, .gun-not + .gorev-kap { border-top: 0; }
+.adet { display: flex; align-items: center; gap: .6rem; padding: 0 .9rem .8rem 3.65rem; font-size: .9rem; color: var(--soluk); }
+.adet input { width: 5rem; min-height: 2.75rem; padding: .4rem .6rem; font: inherit; font-size: 1rem; text-align: center; color: var(--metin); background: #fff; border: 2px solid var(--petrol); border-radius: 8px; }
+.adet input:disabled { background: var(--zemin); border-color: var(--cizgi); color: var(--soluk); }
 .kutu { flex: none; width: 2rem; height: 2rem; border: 2px solid var(--petrol); border-radius: 8px; display: grid; place-items: center; color: #fff; font-weight: 700; background: #fff; }
 .gorev[aria-checked="true"] .kutu { background: var(--petrol); }
 .gorev[aria-checked="true"] .kutu::after { content: "✓"; }

@@ -1,5 +1,5 @@
 // Saf kurallar ve ortak yardımcılar. Sunucu yalnızca anonim işaret tutar:
-// (rastgele kod, görev no, görev tarihi, yapıldı, onaylı, sunucu zamanı).
+// (rastgele kod, görev no, görev tarihi, yapıldı, onaylı, sunucu zamanı, çözülen soru sayısı).
 
 export const KOD_DESENI = /^[A-Za-z0-9_-]{22}$/;
 const TARIH_DESENI = /^\d{4}-\d{2}-\d{2}$/;
@@ -22,11 +22,14 @@ export function gorevGecerli(g) {
 
 export function isaretGecerli(govde) {
   if (!govde || typeof govde !== "object" || Array.isArray(govde)) return null;
-  const { k, g, d, t } = govde;
+  const { k, g, d, t, a } = govde;
   if (typeof k !== "string" || !KOD_DESENI.test(k)) return null;
   if (!gorevGecerli(g) || !tarihGecerli(d)) return null;
   if (t !== 0 && t !== 1) return null;
-  return { k, g, d, t };
+  // a: isteğe bağlı çözülen soru sayısı (tam sayı 0-999); yoksa ya da null ise null.
+  // Yalnız işaretliyken (t=1) saklanır; t=0 adedi siler.
+  if (a !== undefined && a !== null && !(typeof a === "number" && Number.isInteger(a) && a >= 0 && a <= 999)) return null;
+  return { k, g, d, t, a: t === 1 && typeof a === "number" ? a : null };
 }
 
 export function ileriGunMu(d, now) {

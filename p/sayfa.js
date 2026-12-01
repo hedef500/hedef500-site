@@ -1,5 +1,5 @@
 import {
-  yukuCoz, bugunTR, gunKilitli, gorevTarihi, gunAdi, kuyrukBirlestir, kuyruktanCikar, yukGecerli, cozmeDestekli, gorevIsaretli,
+  yukuCoz, bugunTR, gunKilitli, gorevTarihi, gunAdi, kuyrukBirlestir, kuyruktanCikar, yukGecerli, cozmeDestekli, gorevIsaretli, soruSayisiGecerli,
 } from "./cekirdek.js";
 
 const HAFTA_ANAHTAR = "h500_haftalar";
@@ -9,6 +9,7 @@ const DERS_ADI = { TUR: "Türkçe", MAT: "Matematik", FEN: "Fen Bilimleri", INK:
 const MSG_KILIT = "Günü gelince işaretleyebilirsin";
 const MSG_ONAY = "Koçun onayladı ✓";
 const MSG_KAYIT = "kaydedildi ✓";
+const MSG_SAYI = "0 ile 999 arasında bir sayı yaz.";
 const MSG_OFFLINE = "İnternet yok — işaretlerin telefonunda bekliyor, bağlanınca gönderilecek.";
 
 const $ = (id) => document.getElementById(id);
@@ -25,7 +26,8 @@ function yaz(anahtar, deger) {
 }
 
 let hafta = null;       // çözülmüş yük
-let durum = new Map();  // g -> {t, onayli, zaman}
+let durum = new Map();  // g -> {t, onayli, zaman, adet}
+let taslak = new Map(); // g -> sayı kutusuna yazılan (henüz gönderilmemiş) metin
 let tepki = new Map();  // g -> {metin, red}
 let hataGoster = false;
 let eskiTarayici = false; // bağlantıyı açmaya gereken DecompressionStream yok
@@ -92,6 +94,7 @@ function gorevCiz(g, tarih, kilitli) {
   const d = durum.get(id) || { t: 0, onayli: 0 };
   const konu = konuI >= 0 ? hafta.K[konuI] : "";
   const etkinlik = etkI >= 0 ? hafta.E[etkI] : "";
+  const kap = el("div", "gorev-kap");
   const b = el("button", "gorev" + (d.onayli ? " onayli" : "") + (kilitli ? " kilitli" : ""));
   b.type = "button";
   b.setAttribute("role", "checkbox");
@@ -112,8 +115,29 @@ function gorevCiz(g, tarih, kilitli) {
   if (d.onayli) m.append(el("span", "durum", MSG_ONAY));
   else if (t) m.append(el("span", "durum" + (t.red ? " red" : ""), t.metin));
   b.append(m);
-  b.addEventListener("click", () => dokun(id, tarih, kilitli));
-  return b;
+  b.addEventListener("click", () => dokun(id, tarih, kilitli, soru));
+  kap.append(b);
+  if (soru > 0) kap.append(adetCiz(id, tarih, kilitli, soru, d));
+  return kap;
+}
+
+// Soru hedefli görevde "Çözdüğün soru:" sayı kutusu (hedef hazır yazılı).
+function adetCiz(id, tarih, kilitli, soru, d) {
+  const satir = el("label", "adet");
+  satir.append(el("span", "", "Çözdüğün soru:"));
+  const giris = document.createElement("input");
+  giris.type = "text";
+  giris.inputMode = "numeric";
+  giris.pattern = "[0-9]*";
+  giris.maxLength = 4;
+  giris.autocomplete = "off";
+  giris.setAttribute("aria-label", "Çözdüğün soru sayısı");
+  giris.value = taslak.has(id) ? taslak.get(id) : String(typeof d.adet === "number" ? d.adet : soru);
+  giris.disabled = !!d.onayli || kilitli;
+  giris.addEventListener("input", () => { taslak.set(id, giris.value); });
+  giris.addEventListener("change", () => adetDegisti(id, tarih, soru));
+  satir.append(giris);
+  return satir;
 }
 
 function haftalarimCiz(liste) {
@@ -139,7 +163,7 @@ async function sunucuyuOku() {
     const r = await fetch("/api/isaret?k=" + encodeURIComponent(k), { cache: "no-store" });
     if (!r.ok || !hafta || hafta.k !== k) return;
     const j = await r.json();
-    const sunucu = new Map(j.isaretler.map(([g, t, o, z]) => [g, { t, onayli: o, zaman: z }]));
+    const sunucu = new Map(j.isaretler.map(([g, t, o, z, a]) => [g, { t, onayli: o, zaman: z, adet: typeof a === "number" ? a : null }]));
     durum = kuyrukBirlestir(sunucu, oku(KUYRUK_ANAHTAR, []).filter((x) => x.k === k));
     ciz();
   } catch { /* çevrimdışı: yerel durum kalır */ }
@@ -151,27 +175,57 @@ function kuyrugaEkle(kayit) {
   yaz(KUYRUK_ANAHTAR, q);
 }
 
-function gonder(k, g, d, t) {
+function gonder(k, g, d, t, a) {
+  const govde = { k, g, d, t };
+  if (t === 1 && typeof a === "number") govde.a = a;
   return fetch("/api/isaret", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ k, g, d, t }),
+    body: JSON.stringify(govde),
   });
 }
 
-async function dokun(g, tarih, kilitli) {
+// Kutudaki sayı: soru hedefsiz görevde null (gönderilmez); geçersizse false.
+function adetOku(g, soru) {
+  if (!(soru > 0)) return null;
+  const d = durum.get(g);
+  const metin = taslak.has(g) ? taslak.get(g) : String(d && typeof d.adet === "number" ? d.adet : soru);
+  const n = soruSayisiGecerli(metin);
+  return n === null ? false : n;
+}
+
+async function dokun(g, tarih, kilitli, soru) {
   if (kilitli) { tepki.set(g, { metin: MSG_KILIT, red: true }); ciz(); return; }
   const onceki = durum.get(g) || { t: 0, onayli: 0 };
   if (onceki.onayli) { ciz(); return; }
   const yeni = onceki.t ? 0 : 1;
+  let a = null;
+  if (yeni === 1) {
+    a = adetOku(g, soru);
+    if (a === false) { tepki.set(g, { metin: MSG_SAYI, red: true }); ciz(); return; }
+  }
+  await isaretle(g, tarih, yeni, a, onceki);
+}
+
+// Sayı kutusu değişti: işaretliyse yeni sayıyı gönderir; işaretli değilse yalnız taslakta kalır.
+async function adetDegisti(g, tarih, soru) {
+  const onceki = durum.get(g) || { t: 0, onayli: 0 };
+  if (onceki.onayli || !onceki.t) return;
+  const a = adetOku(g, soru);
+  if (a === false) { tepki.set(g, { metin: MSG_SAYI, red: true }); ciz(); return; }
+  await isaretle(g, tarih, 1, a, onceki);
+}
+
+async function isaretle(g, tarih, yeni, a, onceki) {
   const zaman = new Date().toISOString();
   const k = hafta.k;
-  durum.set(g, { t: yeni, onayli: 0, zaman });
+  durum.set(g, { t: yeni, onayli: 0, zaman, adet: yeni === 1 ? a : null });
+  taslak.delete(g);
   tepki.delete(g);
   ciz();
   let r;
-  try { r = await gonder(k, g, tarih, yeni); } catch {
-    kuyrugaEkle({ k, g, d: tarih, t: yeni, zaman });
+  try { r = await gonder(k, g, tarih, yeni, a); } catch {
+    kuyrugaEkle({ k, g, d: tarih, t: yeni, a, zaman });
     bildir(MSG_OFFLINE);
     return;
   }
@@ -181,7 +235,7 @@ async function dokun(g, tarih, kilitli) {
     tepki.set(g, { metin: MSG_KAYIT, red: false }); bildir("");
   }
   else if (r.status === 403) { durum.set(g, onceki); tepki.set(g, { metin: MSG_KILIT, red: true }); }
-  else if (r.status === 409) { durum.set(g, { t: 1, onayli: 1 }); tepki.set(g, { metin: MSG_ONAY, red: false }); }
+  else if (r.status === 409) { durum.set(g, { t: 1, onayli: 1, adet: onceki.adet ?? null }); tepki.set(g, { metin: MSG_ONAY, red: false }); }
   else { durum.set(g, onceki); tepki.set(g, { metin: "Şimdi kaydedilemedi, biraz sonra tekrar dene.", red: true }); }
   ciz();
 }
@@ -193,7 +247,7 @@ async function kuyruguBosalt() {
   try {
     for (const x of oku(KUYRUK_ANAHTAR, [])) {
       let r;
-      try { r = await gonder(x.k, x.g, x.d, x.t); } catch { return; } // hâlâ çevrimdışı
+      try { r = await gonder(x.k, x.g, x.d, x.t, x.a); } catch { return; } // hâlâ çevrimdışı
       if (r.status >= 500 || r.status === 413) continue; // sunucu sorunu: kuyrukta kalsın
       // 200, 400, 403, 409: işlendi ya da hiç kabul edilmeyecek; kuyruktan çıkar
       yaz(KUYRUK_ANAHTAR, oku(KUYRUK_ANAHTAR, []).filter((y) => !(y.g === x.g && y.k === x.k && y.zaman === x.zaman)));
@@ -207,7 +261,7 @@ async function kuyruguBosalt() {
 async function ac() {
   let yuk = location.hash.slice(1);
   try { yuk = decodeURIComponent(yuk); } catch { /* olduğu gibi */ }
-  hafta = null; hataGoster = false; eskiTarayici = false; tepki = new Map(); durum = new Map();
+  hafta = null; hataGoster = false; eskiTarayici = false; tepki = new Map(); durum = new Map(); taslak = new Map();
   if (yuk && !cozmeDestekli()) {
     hataGoster = true; eskiTarayici = true;
   } else if (yuk) {

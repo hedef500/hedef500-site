@@ -19,11 +19,11 @@ export const onRequestPost = guvenli(async (context) => {
   // Tek ifade: onaylı satıra yazış yarışsa bile engellenir; mevcut satırın tarihi korunur.
   const sonuc = await env.DB
     .prepare(
-      "INSERT INTO isaret (kod, gorev, tarih, tamam, onayli, zaman, degisme) VALUES (?, ?, ?, ?, 0, ?, ?) " +
+      "INSERT INTO isaret (kod, gorev, tarih, tamam, onayli, zaman, degisme, adet) VALUES (?, ?, ?, ?, 0, ?, ?, ?) " +
       "ON CONFLICT(kod, gorev) DO UPDATE SET tamam = excluded.tamam, zaman = excluded.zaman, " +
-      "degisme = excluded.degisme WHERE isaret.onayli = 0"
+      "degisme = excluded.degisme, adet = excluded.adet WHERE isaret.onayli = 0"
     )
-    .bind(is.k, is.g, is.d, is.t, zaman, zaman)
+    .bind(is.k, is.g, is.d, is.t, zaman, zaman, is.a)
     .run();
   if (sonuc.meta.changes === 0) return yanit({ hata: "onayli" }, 409);
   return yanit({ ok: true, zaman });
@@ -37,8 +37,8 @@ export const onRequestGet = guvenli(async (context) => {
   const k = new URL(request.url).searchParams.get("k");
   if (typeof k !== "string" || !KOD_DESENI.test(k)) return yanit({ hata: "gecersiz" }, 400);
   const { results } = await env.DB
-    .prepare("SELECT gorev, tamam, onayli, zaman FROM isaret WHERE kod = ? ORDER BY gorev")
+    .prepare("SELECT gorev, tamam, onayli, zaman, adet FROM isaret WHERE kod = ? ORDER BY gorev")
     .bind(k)
     .all();
-  return yanit({ isaretler: results.map((r) => [r.gorev, r.tamam, r.onayli, r.zaman]) });
+  return yanit({ isaretler: results.map((r) => [r.gorev, r.tamam, r.onayli, r.zaman, r.adet]) });
 });

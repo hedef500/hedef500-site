@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS isaret (
   onayli INTEGER NOT NULL DEFAULT 0,
   zaman TEXT,
   degisme TEXT NOT NULL,
+  adet INTEGER,
   PRIMARY KEY (kod, gorev)
 );
 

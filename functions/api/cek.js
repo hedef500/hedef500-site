@@ -50,12 +50,12 @@ export const onRequestPost = guvenli(async (context) => {
   if (g.kodlar.length > 0) {
     const { results } = await env.DB
       .prepare(
-        "SELECT kod, gorev, tamam, zaman FROM isaret " +
+        "SELECT kod, gorev, tamam, zaman, adet FROM isaret " +
         "WHERE kod IN (SELECT value FROM json_each(?)) AND (tamam = 1 OR zaman IS NOT NULL) ORDER BY kod, gorev"
       )
       .bind(JSON.stringify(g.kodlar))
       .all();
-    for (const r of results) isaretler.push([r.kod, r.gorev, r.tamam, r.zaman]);
+    for (const r of results) isaretler.push([r.kod, r.gorev, r.tamam, r.zaman, r.adet]);
   }
   return yanit({ isaretler });
 });

@@ -49,7 +49,7 @@ export function gunAdi(tarih) {
   return GUN_ADLARI[new Date(tarih + "T00:00:00Z").getUTCDay()];
 }
 
-// Sunucu durumu (g -> {t, onayli, zaman}) ile telefondaki bekleyen işaretleri birleştirir.
+// Sunucu durumu (g -> {t, onayli, zaman, adet}) ile telefondaki bekleyen işaretleri birleştirir.
 // Kuyruktaki daha yeni işaret öne geçer; onaylı göreve ait kuyruk kaydı atılır.
 export function kuyrukBirlestir(sunucu, kuyruk) {
   const sonuc = new Map();
@@ -58,9 +58,18 @@ export function kuyrukBirlestir(sunucu, kuyruk) {
     const s = sonuc.get(k.g);
     if (s && s.onayli) continue;
     if (s && s.zaman && s.zaman >= k.zaman) continue;
-    sonuc.set(k.g, { t: k.t, onayli: 0, zaman: k.zaman });
+    sonuc.set(k.g, { t: k.t, onayli: 0, zaman: k.zaman, adet: typeof k.a === "number" ? k.a : null });
   }
   return sonuc;
+}
+
+// Çözülen soru kutusundaki metin: 0-999 tam sayı ise sayı, değilse null.
+export function soruSayisiGecerli(metin) {
+  if (typeof metin !== "string") return null;
+  const m = metin.trim();
+  if (!/^\d{1,3}$/.test(m)) return null;
+  const n = Number(m);
+  return n <= 999 ? n : null;
 }
 
 // Başarılı gönderimden sonra aynı (kod, görev) için bekleyen bayat kayıtları kuyruktan çıkarır.

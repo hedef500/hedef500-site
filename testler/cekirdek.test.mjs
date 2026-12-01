@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  yukuCoz, bugunTR, gunKilitli, gorevTarihi, kuyrukBirlestir, gunAdi, kuyruktanCikar, yukGecerli, cozmeDestekli, gorevIsaretli,
+  yukuCoz, bugunTR, gunKilitli, gorevTarihi, kuyrukBirlestir, gunAdi, kuyruktanCikar, yukGecerli, cozmeDestekli, gorevIsaretli, soruSayisiGecerli,
 } from "../p/cekirdek.js";
 import { bugunTR as sunucuBugunTR } from "../functions/_lib/kurallar.js";
 
@@ -107,10 +107,37 @@ test("öğrenci sayfası: eski tarayıcı iletisi ve gizlilik metni (tasarım 6.
   const html = readFileSync(new URL("../p/index.html", import.meta.url), "utf8");
   assert.match(html, /id="eski"[^>]*hidden>Tarayıcın bu sayfayı açmak için çok eski\. Telefonundaki tarayıcıyı güncelle ya da başka bir tarayıcıyla aç\.</);
   const alt = html.slice(html.indexOf("<footer"), html.indexOf("</footer>"));
-  for (const parca of ["rastgele bir kod", "görevin numarası ve günü", "yapıldı / onaylandı", "işaret zamanı",
+  for (const parca of ["rastgele bir kod", "görevin numarası ve günü", "yapıldı / onaylandı", "çözülen soru sayısı", "işaret zamanı",
     "son değişiklikten 60 gün sonra", "IP adresi", "kaydedilmez"]) assert.ok(alt.includes(parca), parca);
   assert.ok(!/mesaj/i.test(alt), "mesajdan söz edilmez (Aşama 2)");
   const site = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   assert.ok(site.includes("son değişiklikten 60 gün sonra silinir"));
   assert.ok(site.includes("görev numarası ve günü (tarih)"));
+});
+
+test("soruSayisiGecerli: yalnız 0-999 tam sayı metni kabul edilir", () => {
+  assert.equal(soruSayisiGecerli("30"), 30);
+  assert.equal(soruSayisiGecerli(" 45 "), 45);
+  assert.equal(soruSayisiGecerli("0"), 0);
+  assert.equal(soruSayisiGecerli("999"), 999);
+  assert.equal(soruSayisiGecerli("007"), 7);
+  for (const k of ["", "  ", "abc", "-1", "1000", "12.5", "1,5", "1e2", "+5", "0x10", "٣", null, undefined, 30]) {
+    assert.equal(soruSayisiGecerli(k), null, String(k));
+  }
+});
+
+test("kuyrukBirlestir: adet sunucudan gelir, kuyruktaki a kazanır", () => {
+  const sunucu = new Map([
+    [1, { t: 1, onayli: 0, zaman: "2026-11-30T08:00:00.000Z", adet: 20 }],
+    [2, { t: 1, onayli: 1, zaman: "2026-11-30T08:00:00.000Z", adet: 30 }],
+  ]);
+  const kuyruk = [
+    { g: 1, t: 1, a: 35, zaman: "2026-11-30T09:00:00.000Z" },
+    { g: 2, t: 1, a: 99, zaman: "2026-11-30T09:00:00.000Z" },
+    { g: 3, t: 1, zaman: "2026-11-30T09:00:00.000Z" },
+  ];
+  const s = kuyrukBirlestir(sunucu, kuyruk);
+  assert.equal(s.get(1).adet, 35);
+  assert.equal(s.get(2).adet, 30, "onaylıda sunucu adedi kalır");
+  assert.equal(s.get(3).adet, null);
 });
