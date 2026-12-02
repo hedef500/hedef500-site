@@ -152,3 +152,22 @@ test("gonderilecekAdet: yazılmış ama gönderilmemiş sayıyı yakalar", () =>
   assert.equal(gonderilecekAdet("1000", { t: 1, onayli: 0, adet: 30 }), null);
   assert.equal(gonderilecekAdet("45", undefined), null);
 });
+
+// ---- kısa QR (v2): "#2.<i>.<anahtar>", şifreli veri /api/program'dan gelir
+import { v2Ayir, sifreCoz, hamYukuCoz } from "../p/cekirdek.js";
+import { readFileSync as _oku } from "node:fs";
+
+test("v2Ayir: kısa bağlantıyı ayırır, bozuk biçimde null", () => {
+  const i = "abcdefghijklmnopqrstuv", a = "ABCDEFGHIJKLMNOPQRSTU_";
+  assert.deepEqual(v2Ayir(`2.${i}.${a}`), { i, a });
+  for (const h of ["", "2.", `2.${i}`, `2.${i}.kisa`, `3.${i}.${a}`, `2.${i}.${a}.x`, "fY7PTsJAEIdfZTPnrdlukSI3io00RYugImkaspY"]) {
+    assert.equal(v2Ayir(h), null, h);
+  }
+});
+
+test("v2: Python'un şifrelediği yük JS'te çözülür ve v1 ile aynı sonucu verir", async () => {
+  const o = JSON.parse(_oku(new URL("./ornek_v2.json", import.meta.url), "utf8"));
+  const d = await hamYukuCoz(await sifreCoz(o.anahtar, o.c));
+  assert.deepEqual(d, await yukuCoz(o.v1));
+  await assert.rejects(() => sifreCoz("AAAAAAAAAAAAAAAAAAAAAA", o.c));          // yanlış anahtar
+});

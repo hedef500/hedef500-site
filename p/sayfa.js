@@ -1,5 +1,5 @@
 import {
-  yukuCoz, bugunTR, gunKilitli, gorevTarihi, gunAdi, kuyrukBirlestir, kuyruktanCikar, yukGecerli, cozmeDestekli, gorevIsaretli, soruSayisiGecerli, gonderilecekAdet,
+  yukuCoz, v2Ayir, sifreCoz, hamYukuCoz, bugunTR, gunKilitli, gorevTarihi, gunAdi, kuyrukBirlestir, kuyruktanCikar, yukGecerli, cozmeDestekli, gorevIsaretli, soruSayisiGecerli, gonderilecekAdet,
 } from "./cekirdek.js";
 
 const HAFTA_ANAHTAR = "h500_haftalar";
@@ -31,6 +31,7 @@ let taslak = new Map(); // g -> sayı kutusuna yazılan (henüz gönderilmemiş)
 let tepki = new Map();  // g -> {metin, red}
 let hataGoster = false;
 let eskiTarayici = false; // bağlantıyı açmaya gereken DecompressionStream yok
+let programYok = false;   // kısa QR: sunucuda kayıt yok ya da çözülemedi
 
 function haftaKaydet(yuk, h) {
   const liste = oku(HAFTA_ANAHTAR, []).filter((x) => x && x.yuk !== yuk && x.h !== h);
@@ -66,7 +67,8 @@ function ciz() {
   $("eski").hidden = true;
   if (!hafta) {
     $("hafta-bilgi").hidden = true;
-    $("hata").hidden = !hataGoster || eskiTarayici;
+    $("hata").hidden = !hataGoster || eskiTarayici || programYok;
+    $("yok").hidden = !hataGoster || !programYok;
     $("eski").hidden = !hataGoster || !eskiTarayici;
     $("yardim").hidden = hataGoster || liste.length > 0;
   } else {
@@ -284,9 +286,19 @@ async function kuyruguBosalt() {
 async function ac() {
   let yuk = location.hash.slice(1);
   try { yuk = decodeURIComponent(yuk); } catch { /* olduğu gibi */ }
-  hafta = null; hataGoster = false; eskiTarayici = false; tepki = new Map(); durum = new Map(); taslak = new Map();
-  if (yuk && !cozmeDestekli()) {
+  hafta = null; hataGoster = false; eskiTarayici = false; programYok = false; tepki = new Map(); durum = new Map(); taslak = new Map();
+  const v2 = v2Ayir(yuk);
+  if (yuk && (!cozmeDestekli() || (v2 && !(globalThis.crypto && crypto.subtle)))) {
     hataGoster = true; eskiTarayici = true;
+  } else if (v2) {
+    // kısa QR: şifreli program sunucudan gelir, anahtar bağlantıda (sunucuya gitmez)
+    try {
+      const r = await fetch("/api/program?i=" + v2.i, { cache: "no-store" });
+      if (!r.ok) throw new Error("yok");
+      hafta = await hamYukuCoz(await sifreCoz(v2.a, (await r.json()).c));
+      if (!yukGecerli(hafta)) { hafta = null; throw new Error("gecersiz"); }
+      haftaKaydet(yuk, hafta.h);
+    } catch { hataGoster = true; programYok = true; }
   } else if (yuk) {
     try {
       hafta = await yukuCoz(yuk);

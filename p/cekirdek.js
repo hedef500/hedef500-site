@@ -16,7 +16,28 @@ function b64urlBayt(s) {
 // base64url -> ham deflate -> JSON; Python yuk_coz ile aynı genişletilmiş yapıyı döndürür.
 export async function yukuCoz(yuk) {
   if (typeof yuk !== "string" || !/^[A-Za-z0-9_-]+$/.test(yuk)) throw new Error("gecersiz yuk");
-  const akis = new Blob([b64urlBayt(yuk)]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+  return hamYukuCoz(b64urlBayt(yuk));
+}
+
+// Kısa QR (v2): "2.<i>.<anahtar>" (ikisi de 22 karakter base64url); değilse null.
+export function v2Ayir(h) {
+  const m = /^2\.([A-Za-z0-9_-]{22})\.([A-Za-z0-9_-]{22})$/.exec(typeof h === "string" ? h : "");
+  return m ? { i: m[1], a: m[2] } : null;
+}
+
+// /api/program'dan gelen şifreli veri: base64url(nonce 12 bayt + AES-GCM şifreli metin + etiket) → ham deflate baytları.
+// Anahtar yalnızca bağlantının '#' kısmındadır; sunucu bu veriyi çözemez.
+export async function sifreCoz(aB64, cB64) {
+  const ham = b64urlBayt(cB64);
+  if (ham.length < 29) throw new Error("gecersiz veri");
+  const anahtar = await crypto.subtle.importKey("raw", b64urlBayt(aB64), "AES-GCM", false, ["decrypt"]);
+  const acik = await crypto.subtle.decrypt({ name: "AES-GCM", iv: ham.slice(0, 12) }, anahtar, ham.slice(12));
+  return new Uint8Array(acik);
+}
+
+// Ham deflate baytları -> JSON (v1 yapısı).
+export async function hamYukuCoz(bayt) {
+  const akis = new Blob([bayt]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
   const metin = await new Response(akis).text();
   const d = JSON.parse(metin);
   if (!d || d.v !== 1 || !Array.isArray(d.t)) throw new Error("gecersiz yuk");
