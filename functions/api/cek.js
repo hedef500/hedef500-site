@@ -1,10 +1,27 @@
 import {
-  KOD_DESENI, tarihGecerli, gorevGecerli, simdi, yanit, govdeOku, eskileriSil, guvenli,
+  KOD_DESENI, YETKI_DESENI, tarihGecerli, gorevGecerli, simdi, yanit, govdeOku, eskileriSil, guvenli, yetkiOzeti,
 } from "../_lib/kurallar.js";
 
 const SINIR = 512 * 1024;
 const EN_COK_KOD = 2000;
 const EN_COK_ONAY = 5000;
+const EN_COK_KIMLIK = 500;
+
+function onaylarGecerli(onaylar) {
+  for (const o of onaylar) {
+    if (!Array.isArray(o) || o.length !== 4) return false;
+    const [k, gorev, d, onayli] = o;
+    if (typeof k !== "string" || !KOD_DESENI.test(k) || !gorevGecerli(gorev) ||
+        !tarihGecerli(d) || (onayli !== 0 && onayli !== 1)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function kimliklerGecerli(a) {
+  return Array.isArray(a) && a.length <= EN_COK_KIMLIK && a.every((x) => Number.isSafeInteger(x) && x > 0);
+}
 
 export const onRequestPost = guvenli(async (context) => {
   const { request, env } = context;
@@ -20,42 +37,99 @@ export const onRequestPost = guvenli(async (context) => {
   if (g.kodlar.length > EN_COK_KOD || g.onaylar.length > EN_COK_ONAY) {
     return yanit({ hata: "gecersiz" }, 400);
   }
+  // Yeni biçim (3.56+): kodlar = [[kod, t], ...] ya da oku alanı var. Eski biçim: kodlar = [kod, ...].
+  const yeniBicim = (g.kodlar.length > 0 && Array.isArray(g.kodlar[0])) || "oku" in g;
+  if (!onaylarGecerli(g.onaylar)) return yanit({ hata: "gecersiz" }, 400);
+  if (yeniBicim) return yeniDal(env, now, g);
   for (const k of g.kodlar) {
     if (typeof k !== "string" || !KOD_DESENI.test(k)) return yanit({ hata: "gecersiz" }, 400);
   }
-  for (const o of g.onaylar) {
-    if (!Array.isArray(o) || o.length !== 4) return yanit({ hata: "gecersiz" }, 400);
-    const [k, gorev, d, onayli] = o;
-    if (typeof k !== "string" || !KOD_DESENI.test(k) || !gorevGecerli(gorev) ||
-        !tarihGecerli(d) || (onayli !== 0 && onayli !== 1)) {
-      return yanit({ hata: "gecersiz" }, 400);
-    }
-  }
+  return eskiDal(env, now, g);
+});
 
-  const zaman = now.toISOString();
-  // Sabit sayıda sorgu: tüm onaylar tek ifadede, tüm kodlar tek okumada.
-  if (g.onaylar.length > 0) {
-    await env.DB
-      .prepare(
-        "INSERT INTO isaret (kod, gorev, tarih, tamam, onayli, zaman, degisme) " +
-        "SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]'), 0, " +
-        "json_extract(value, '$[3]'), NULL, ? FROM json_each(?) WHERE true " +
-        "ON CONFLICT(kod, gorev) DO UPDATE SET onayli = excluded.onayli, degisme = excluded.degisme"
-      )
-      .bind(zaman, JSON.stringify(g.onaylar))
-      .run();
-  }
-
+async function isaretleriOku(env, kodlar) {
   const isaretler = [];
-  if (g.kodlar.length > 0) {
+  if (kodlar.length > 0) {
     const { results } = await env.DB
       .prepare(
         "SELECT kod, gorev, tamam, zaman, adet FROM isaret " +
         "WHERE kod IN (SELECT value FROM json_each(?)) AND (tamam = 1 OR zaman IS NOT NULL) ORDER BY kod, gorev"
       )
-      .bind(JSON.stringify(g.kodlar))
+      .bind(JSON.stringify(kodlar))
       .all();
     for (const r of results) isaretler.push([r.kod, r.gorev, r.tamam, r.zaman, r.adet]);
   }
-  return yanit({ isaretler });
-});
+  return isaretler;
+}
+
+async function onaylariYaz(env, zaman, onaylar) {
+  // Sabit sayıda sorgu: tüm onaylar tek ifadede.
+  if (onaylar.length === 0) return;
+  await env.DB
+    .prepare(
+      "INSERT INTO isaret (kod, gorev, tarih, tamam, onayli, zaman, degisme) " +
+      "SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]'), 0, " +
+      "json_extract(value, '$[3]'), NULL, ? FROM json_each(?) WHERE true " +
+      "ON CONFLICT(kod, gorev) DO UPDATE SET onayli = excluded.onayli, degisme = excluded.degisme"
+    )
+    .bind(zaman, JSON.stringify(onaylar))
+    .run();
+}
+
+// Eski Hedef500 (3.52-3.55): yalnız koc tablosunda kaydı OLMAYAN kodlar bugünkü gibi işlenir.
+async function eskiDal(env, now, g) {
+  const tum = [...new Set([...g.kodlar, ...g.onaylar.map((o) => o[0])])];
+  const kayitli = new Set();
+  if (tum.length > 0) {
+    const { results } = await env.DB
+      .prepare("SELECT kod FROM koc WHERE kod IN (SELECT value FROM json_each(?))")
+      .bind(JSON.stringify(tum))
+      .all();
+    for (const r of results) kayitli.add(r.kod);
+  }
+  await onaylariYaz(env, now.toISOString(), g.onaylar.filter((o) => !kayitli.has(o[0])));
+  return yanit({ isaretler: await isaretleriOku(env, g.kodlar.filter((k) => !kayitli.has(k))) });
+}
+
+async function yeniDal(env, now, g) {
+  if (g.oku !== undefined && g.oku !== 0 && g.oku !== 1) return yanit({ hata: "gecersiz" }, 400);
+  if (g.alinan !== undefined && !kimliklerGecerli(g.alinan)) return yanit({ hata: "gecersiz" }, 400);
+  if (g.okunan !== undefined && !kimliklerGecerli(g.okunan)) return yanit({ hata: "gecersiz" }, 400);
+  const istenen = new Map(); // kod -> t (aynı kod yinelenirse ilki)
+  for (const e of g.kodlar) {
+    if (!Array.isArray(e) || e.length !== 2) return yanit({ hata: "gecersiz" }, 400);
+    const [k, t] = e;
+    if (typeof k !== "string" || !KOD_DESENI.test(k) || typeof t !== "string" || !YETKI_DESENI.test(t)) {
+      return yanit({ hata: "gecersiz" }, 400);
+    }
+    if (!istenen.has(k)) istenen.set(k, await yetkiOzeti(t));
+  }
+
+  const zaman = now.toISOString();
+  const yetkiler = [...istenen].map(([k, y]) => [k, y]);
+  const yetkili = new Set();
+  const yetkisiz = [];
+  if (yetkiler.length > 0) {
+    // İlk gelen sahiplenir; sonra tek okumayla özetler karşılaştırılır.
+    await env.DB
+      .prepare(
+        "INSERT INTO koc (kod, yetki, zaman) SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), ? " +
+        "FROM json_each(?) WHERE true ON CONFLICT(kod) DO NOTHING"
+      )
+      .bind(zaman, JSON.stringify(yetkiler))
+      .run();
+    const { results } = await env.DB
+      .prepare("SELECT kod, yetki FROM koc WHERE kod IN (SELECT value FROM json_each(?))")
+      .bind(JSON.stringify(yetkiler.map((y) => y[0])))
+      .all();
+    const kayit = new Map(results.map((r) => [r.kod, r.yetki]));
+    for (const [k, y] of istenen) {
+      if (kayit.get(k) === y) yetkili.add(k); else yetkisiz.push(k);
+    }
+  }
+
+  await onaylariYaz(env, zaman, g.onaylar.filter((o) => yetkili.has(o[0])));
+  const isaretler = g.oku === 0 ? [] : await isaretleriOku(env, [...yetkili]);
+  // notlar: Görev 2'de doldurulur; alinan/okunan şimdilik yalnız doğrulanır.
+  return yanit({ isaretler, notlar: [], yetkisiz });
+}

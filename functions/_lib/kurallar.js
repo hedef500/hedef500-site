@@ -85,3 +85,11 @@ export function guvenli(isleyici) {
     }
   };
 }
+
+// Koç yetkisi: t (22 karakter) sunucuda yalnız SHA-256 özeti olarak saklanır.
+export const YETKI_DESENI = /^[A-Za-z0-9_-]{22}$/;
+
+export async function yetkiOzeti(t) {
+  const ozet = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
+  return [...new Uint8Array(ozet)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
