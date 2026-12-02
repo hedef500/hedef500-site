@@ -10,8 +10,10 @@ export function sahteD1() {
   const d1 = {
     _db: db,
     sorgu: 0,
+    sqller: [], // hazırlanan SQL metinleri (sorgu planı / sorgu türü denetimleri için)
     prepare(sql) {
       d1.sorgu++;
+      d1.sqller.push(sql);
       const st = db.prepare(sql);
       let args = [];
       const nesne = {

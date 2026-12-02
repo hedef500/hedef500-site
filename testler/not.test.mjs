@@ -142,3 +142,18 @@ test("eski biçim cek not döndürmez", async () => {
   assert.ok(!("notlar" in y));
   assert.ok(!JSON.stringify(y).includes("gizli_icerik"));
 });
+
+test("içeriği duran notları okuyan sorgular kısmi dizini kullanır (iletilmiş satırlar taranmaz)", async () => {
+  const env = ortam();
+  await yaz(env);
+  env.DB.sqller.length = 0;
+  await eskileriSil(env, new Date(SIMDI));
+  await cek(env, [[K1, T1]]);
+  const plan = (sql) => env.DB._db.prepare("EXPLAIN QUERY PLAN " + sql).all().map((r) => r.detail).join(" | ");
+  const icerik = [...new Set(env.DB.sqller.filter((s) => /FROM notlar WHERE .*c IS NOT NULL/.test(s)))];
+  assert.equal(icerik.length, 2, icerik.join("\n"));
+  const sure = icerik.find((s) => s.includes("zaman <"));
+  const bekleyen = icerik.find((s) => s.includes("kod IN"));
+  assert.match(plan(sure), /USING INDEX notlar_icerik_zaman/);
+  assert.match(plan(bekleyen), /USING INDEX notlar_icerik_kod/);
+});

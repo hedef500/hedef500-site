@@ -20,3 +20,7 @@ CREATE TABLE IF NOT EXISTS notlar (
 
 CREATE INDEX IF NOT EXISTS notlar_kod ON notlar(kod);
 CREATE INDEX IF NOT EXISTS notlar_zaman ON notlar(zaman);
+-- Kısmi dizinler: yalnız içeriği duran (iletilmemiş) notlar. 30 gün içerik silme (eskileriSil) ve koçun bekleyen
+-- notları (cek.js notlariOku) iletilmiş satırları taramaz.
+CREATE INDEX IF NOT EXISTS notlar_icerik_zaman ON notlar(zaman) WHERE c IS NOT NULL;
+CREATE INDEX IF NOT EXISTS notlar_icerik_kod ON notlar(kod) WHERE c IS NOT NULL;
