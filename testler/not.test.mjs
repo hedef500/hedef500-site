@@ -157,3 +157,34 @@ test("içeriği duran notları okuyan sorgular kısmi dizini kullanır (iletilmi
   assert.match(plan(sure), /USING INDEX notlar_icerik_zaman/);
   assert.match(plan(bekleyen), /USING INDEX notlar_icerik_kod/);
 });
+
+test("oku=2 (yoklama): notlar ve yetkisiz döner, alinan/okunan işlenir; onay yazılmaz, isaret okunmaz", async () => {
+  const env = ortam();
+  const [, y] = await yaz(env);
+  const [, y2] = await yaz(env, { n: N(2), c: "ikinci" });
+  await cek(env, [[K1, T1]]); // K1'i T1 sahiplenir
+  env.DB.sqller.length = 0;
+  const [s, a] = await cek(env, [[K1, T1], [K2, T2]], { oku: 2, onaylar: [[K1, 5, HAFTA, 1]] });
+  assert.equal(s, 200);
+  assert.deepEqual(a.isaretler, []);
+  assert.deepEqual(a.yetkisiz, []);
+  assert.deepEqual(a.notlar.map((n) => [n[0], n[1], n[4]]), [[y.id, K1, "gizli_icerik"], [y2.id, K1, "ikinci"]]);
+  assert.ok(!env.DB.sqller.some((q) => /^\s*SELECT .* FROM isaret\b/.test(q)), env.DB.sqller.join("\n"));
+  assert.ok(!env.DB.sqller.some((q) => /INSERT INTO isaret/.test(q)), "onay yazılmamalı");
+  const { results: isr } = await env.DB.prepare("SELECT COUNT(*) AS n FROM isaret").all();
+  assert.equal(isr[0].n, 0);
+  // alinan + okunan uygulanır; alınan not bir daha gelmez
+  env.SIMDI = "2026-11-30T10:00:00Z";
+  const [, b] = await cek(env, [[K1, T1]], { oku: 2, alinan: [y.id], okunan: [y.id] });
+  assert.deepEqual(b.notlar.map((n) => n[0]), [y2.id]); // alinan, notlar okunmadan önce işlenir
+  const [, c] = await cek(env, [[K1, T1]], { oku: 2 });
+  assert.deepEqual(c.notlar.map((n) => n[0]), [y2.id]);
+  const [, g] = await durum(env);
+  assert.equal(g.notlar[0][3], "2026-11-30T10:00:00.000Z");
+  // başka t ile yetkisiz; not dönmez, alinan etkisiz
+  const [, d] = await cek(env, [[K1, T2]], { oku: 2, alinan: [y2.id] });
+  assert.deepEqual(d.yetkisiz, [K1]);
+  assert.deepEqual(d.notlar, []);
+  const { results } = await env.DB.prepare("SELECT c FROM notlar WHERE id = ?").bind(y2.id).all();
+  assert.equal(results[0].c, "ikinci");
+});

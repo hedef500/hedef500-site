@@ -103,7 +103,8 @@ test("geçersiz istekler 400", async () => {
     yeni([[K1, T1]], { alinan: ["a"] }),
     yeni([[K1, T1]], { okunan: [1.5] }),
     yeni([[K1, T1]], { alinan: "x" }),
-    yeni([[K1, T1]], { oku: 2 }),
+    yeni([[K1, T1]], { oku: 3 }),
+    yeni([[K1, T1]], { oku: "2" }),
     yeni([["kisa", T1]]),
   ];
   for (const g of kotu) assert.equal((await cek(env, g))[0], 400, JSON.stringify(g));

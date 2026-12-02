@@ -86,7 +86,7 @@ async function eskiDal(env, now, g) {
 }
 
 async function yeniDal(env, now, g) {
-  if (g.oku !== undefined && g.oku !== 0 && g.oku !== 1) return yanit({ hata: "gecersiz" }, 400);
+  if (g.oku !== undefined && g.oku !== 0 && g.oku !== 1 && g.oku !== 2) return yanit({ hata: "gecersiz" }, 400);
   if (g.alinan !== undefined && !kimliklerGecerli(g.alinan)) return yanit({ hata: "gecersiz" }, 400);
   if (g.okunan !== undefined && !kimliklerGecerli(g.okunan)) return yanit({ hata: "gecersiz" }, 400);
   const istenen = new Map(); // kod -> t (aynı kod yinelenirse ilki)
@@ -122,10 +122,12 @@ async function yeniDal(env, now, g) {
     }
   }
 
-  await onaylariYaz(env, zaman, g.onaylar.filter((o) => yetkili.has(o[0])));
+  // oku=2 (Hedef500'ün 10 dakikalık yoklaması): yalnız notlar; onaylar yok sayılır, isaret tablosu okunmaz.
+  const yalnizNot = g.oku === 2;
+  if (!yalnizNot) await onaylariYaz(env, zaman, g.onaylar.filter((o) => yetkili.has(o[0])));
   const yetkiliKodlar = [...yetkili];
   await notlariGuncelle(env, zaman, yetkiliKodlar, g.alinan, g.okunan);
-  const isaretler = g.oku === 0 ? [] : await isaretleriOku(env, yetkiliKodlar);
+  const isaretler = g.oku === 0 || yalnizNot ? [] : await isaretleriOku(env, yetkiliKodlar);
   const notlar = g.oku === 0 ? [] : await notlariOku(env, yetkiliKodlar);
   return yanit({ isaretler, notlar, yetkisiz });
 }
