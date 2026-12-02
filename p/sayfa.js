@@ -1,5 +1,5 @@
 import {
-  sayiTemizle, gorevDurumu, yukuCoz, v2Ayir, sifreCoz, hamYukuCoz, programYanitTuru, bugunTR, gunKilitli, gorevTarihi, gunAdi, kuyrukBirlestir, kuyruktanCikar, yukGecerli, cozmeDestekli, gorevIsaretli, soruSayisiGecerli, gonderilecekAdet, notSifrele, notMetniGecerli, yeniNotKimligi,
+  sayiTemizle, gorevDurumu, yukuCoz, v2Ayir, sifreCoz, hamYukuCoz, programYanitTuru, bugunTR, gunKilitli, gorevTarihi, gunAdi, kuyrukBirlestir, kuyruktanCikar, yukGecerli, cozmeDestekli, gorevIsaretli, soruSayisiGecerli, gonderilecekAdet, notSifrele, notMetniGecerli, yeniNotKimligi, eskiNotlariAyikla,
 } from "./cekirdek.js";
 
 const HAFTA_ANAHTAR = "h500_haftalar";
@@ -500,6 +500,8 @@ async function ac() {
   try { yuk = decodeURIComponent(yuk); } catch { /* olduğu gibi */ }
   hafta = null; hataGoster = false; eskiTarayici = false; programYok = false; agBekle = false; tepki = new Map(); durum = new Map(); taslak = new Map();
   v2Anahtar = null; notTaslak = new Map(); notAcik = new Set(); notMesaj = new Map(); sunucuNot = new Map();
+  const ayiklanmis = eskiNotlariAyikla(okuNesne(NOT_ANAHTAR), bugunTR(new Date()));   // ~70 günden eski notlar silinir
+  if (ayiklanmis) yaz(NOT_ANAHTAR, ayiklanmis);
   const v2 = v2Ayir(yuk);
   if (yuk && (!cozmeDestekli() || (v2 && !(globalThis.crypto && crypto.subtle)))) {
     hataGoster = true; eskiTarayici = true;

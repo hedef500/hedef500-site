@@ -198,3 +198,18 @@ export function notMetniGecerli(metin) {
 export function yeniNotKimligi() {
   return bayt64url(crypto.getRandomValues(new Uint8Array(16)));
 }
+
+// Telefondaki notlar (h500_notlar, "<kod>|<tarih>" -> [...]): tarihi `bugun`den `gun` günden eski olanlar atılır
+// (ortak kullanılan telefonda açık metin süresiz kalmasın; sunucu 60 günden eski notu zaten kabul etmez).
+// Değişiklik yoksa null döner; bozuk anahtarlar da atılır.
+export function eskiNotlariAyikla(depo, bugun, gun = 70) {
+  const esik = gorevTarihi(bugun, -gun);
+  let degisti = false;
+  const sonuc = {};
+  for (const [anahtar, deger] of Object.entries(depo || {})) {
+    const tarih = anahtar.split("|")[1] || "";
+    if (/^\d{4}-\d{2}-\d{2}$/.test(tarih) && tarih >= esik) sonuc[anahtar] = deger;
+    else degisti = true;
+  }
+  return degisti ? sonuc : null;
+}

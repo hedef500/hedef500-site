@@ -238,3 +238,21 @@ test("yeniNotKimligi: 22 karakter base64url, her seferinde farklı", () => {
   assert.match(a, /^[A-Za-z0-9_-]{22}$/);
   assert.notEqual(a, b);
 });
+
+import { eskiNotlariAyikla } from "../p/cekirdek.js";
+
+test("eskiNotlariAyikla: 70 günden eski ve bozuk anahtarlı notlar atılır, değişiklik yoksa null", () => {
+  const K = "K".repeat(22);
+  const depo = {
+    [K + "|2026-12-01"]: [{ n: "a" }],
+    [K + "|2026-09-23"]: [{ n: "b" }],   // tam 70 gün önce: kalır
+    [K + "|2026-09-22"]: [{ n: "c" }],   // 71 gün önce: atılır
+    bozuk: [{ n: "d" }],
+  };
+  assert.deepEqual(eskiNotlariAyikla(depo, "2026-12-02"), {
+    [K + "|2026-12-01"]: [{ n: "a" }],
+    [K + "|2026-09-23"]: [{ n: "b" }],
+  });
+  assert.equal(eskiNotlariAyikla({ [K + "|2026-12-01"]: [] }, "2026-12-02"), null);
+  assert.equal(eskiNotlariAyikla({}, "2026-12-02"), null);
+});
