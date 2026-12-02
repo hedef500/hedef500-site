@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { sahteD1 } from "./sahte_d1.mjs";
 import { onRequestPost as cekPost } from "../functions/api/cek.js";
-import { onRequestGet as isaretGet, onRequestPost as isaretPost } from "../functions/api/isaret.js";
+import { onRequestPost as isaretPost } from "../functions/api/isaret.js";
 import { yetkiOzeti, YETKI_DESENI } from "../functions/_lib/kurallar.js";
 
 const K1 = "abcdefghijklmnopqrstuv";

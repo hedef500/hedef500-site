@@ -100,7 +100,7 @@ async function yeniDal(env, now, g) {
   }
 
   const zaman = now.toISOString();
-  const yetkiler = [...istenen].map(([k, y]) => [k, y]);
+  const yetkiler = [...istenen];
   const yetkili = new Set();
   const yetkisiz = [];
   if (yetkiler.length > 0) {
@@ -123,7 +123,44 @@ async function yeniDal(env, now, g) {
   }
 
   await onaylariYaz(env, zaman, g.onaylar.filter((o) => yetkili.has(o[0])));
-  const isaretler = g.oku === 0 ? [] : await isaretleriOku(env, [...yetkili]);
-  // notlar: Görev 2'de doldurulur; alinan/okunan şimdilik yalnız doğrulanır.
-  return yanit({ isaretler, notlar: [], yetkisiz });
+  const yetkiliKodlar = [...yetkili];
+  await notlariGuncelle(env, zaman, yetkiliKodlar, g.alinan, g.okunan);
+  const isaretler = g.oku === 0 ? [] : await isaretleriOku(env, yetkiliKodlar);
+  const notlar = g.oku === 0 ? [] : await notlariOku(env, yetkiliKodlar);
+  return yanit({ isaretler, notlar, yetkisiz });
+}
+
+// alinan / okunan yalnız bu istekte yetkili olan kodların notlarına uygulanır (en çok iki sabit sorgu).
+async function notlariGuncelle(env, zaman, yetkiliKodlar, alinan, okunan) {
+  if (yetkiliKodlar.length === 0) return;
+  if (alinan && alinan.length > 0) {
+    await env.DB
+      .prepare(
+        "UPDATE notlar SET c = NULL, iletildi = 1 WHERE id IN (SELECT value FROM json_each(?)) " +
+        "AND kod IN (SELECT value FROM json_each(?))"
+      )
+      .bind(JSON.stringify(alinan), JSON.stringify(yetkiliKodlar))
+      .run();
+  }
+  if (okunan && okunan.length > 0) {
+    await env.DB
+      .prepare(
+        "UPDATE notlar SET okundu = COALESCE(okundu, ?) WHERE id IN (SELECT value FROM json_each(?)) " +
+        "AND kod IN (SELECT value FROM json_each(?))"
+      )
+      .bind(zaman, JSON.stringify(okunan), JSON.stringify(yetkiliKodlar))
+      .run();
+  }
+}
+
+async function notlariOku(env, yetkiliKodlar) {
+  if (yetkiliKodlar.length === 0) return [];
+  const { results } = await env.DB
+    .prepare(
+      "SELECT id, kod, hafta, tarih, c, zaman FROM notlar " +
+      "WHERE kod IN (SELECT value FROM json_each(?)) AND c IS NOT NULL ORDER BY id LIMIT 500"
+    )
+    .bind(JSON.stringify(yetkiliKodlar))
+    .all();
+  return results.map((r) => [r.id, r.kod, r.hafta, r.tarih, r.c, r.zaman]);
 }

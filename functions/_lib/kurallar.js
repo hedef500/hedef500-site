@@ -5,6 +5,7 @@ export const KOD_DESENI = /^[A-Za-z0-9_-]{22}$/;
 const TARIH_DESENI = /^\d{4}-\d{2}-\d{2}$/;
 const TR_KAYMA_MS = 3 * 3600 * 1000; // Türkiye saati sabit UTC+3
 const SAKLAMA_MS = 60 * 86400 * 1000;
+const NOT_ICERIK_MS = 30 * 86400 * 1000;
 
 export function bugunTR(now) {
   return new Date(now.getTime() + TR_KAYMA_MS).toISOString().slice(0, 10);
@@ -67,10 +68,20 @@ export async function govdeOku(request, sinir) {
 }
 
 // Her istekte eski satırları (60 gün) en fazla 200 adet siler.
+// Notlar: iletilmemiş içerik 30 günde (c = NULL), not satırı 60 günde silinir; her ifade en çok 200 satır.
 export async function eskileriSil(env, now) {
   const sinir = new Date(now.getTime() - SAKLAMA_MS).toISOString();
+  const icerikSiniri = new Date(now.getTime() - NOT_ICERIK_MS).toISOString();
   await env.DB
     .prepare("DELETE FROM isaret WHERE rowid IN (SELECT rowid FROM isaret WHERE degisme < ? LIMIT 200)")
+    .bind(sinir)
+    .run();
+  await env.DB
+    .prepare("UPDATE notlar SET c = NULL WHERE id IN (SELECT id FROM notlar WHERE c IS NOT NULL AND zaman < ? LIMIT 200)")
+    .bind(icerikSiniri)
+    .run();
+  await env.DB
+    .prepare("DELETE FROM notlar WHERE id IN (SELECT id FROM notlar WHERE zaman < ? LIMIT 200)")
     .bind(sinir)
     .run();
 }
@@ -92,4 +103,24 @@ export const YETKI_DESENI = /^[A-Za-z0-9_-]{22}$/;
 export async function yetkiOzeti(t) {
   const ozet = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
   return [...new Uint8Array(ozet)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// Öğrenci notu: {k, n, h, d, c} (kod, istemci not kimliği, hafta, tarih, şifreli içerik).
+// Geçersiz, ileri gün ya da aralık dışı ise null. İçerik şifreli (base64url, en çok 4096 karakter).
+const NOT_ICERIK_DESENI = /^[A-Za-z0-9_-]{1,4096}$/;
+const GUN_MS = 86400 * 1000;
+
+export function notGecerli(govde, now) {
+  if (!govde || typeof govde !== "object" || Array.isArray(govde)) return null;
+  const { k, n, h, d, c } = govde;
+  if (typeof k !== "string" || !KOD_DESENI.test(k)) return null;
+  if (typeof n !== "string" || !KOD_DESENI.test(n)) return null;
+  if (!tarihGecerli(h) || !tarihGecerli(d)) return null;
+  if (typeof c !== "string" || !NOT_ICERIK_DESENI.test(c)) return null;
+  const gun = (x) => Date.parse(x + "T00:00:00Z");
+  const fark = (gun(d) - gun(h)) / GUN_MS;
+  if (fark < 0 || fark > 6) return null; // tarih ∈ [hafta, hafta+6]
+  if (ileriGunMu(d, now)) return null;
+  if ((gun(bugunTR(now)) - gun(d)) / GUN_MS > 60) return null;
+  return { k, n, h, d, c };
 }

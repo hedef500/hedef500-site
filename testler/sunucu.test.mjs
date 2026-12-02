@@ -253,7 +253,7 @@ test("cek: kodlar boşken (yalnız gönderim) okuma sorgusu yapılmaz", async ()
   const [s, j] = await cek(env, { kodlar: [], onaylar: [[K1, 5, "2026-11-30", 1]] });
   assert.equal(s, 200);
   assert.deepEqual(j, { isaretler: [] });
-  assert.equal(env.DB.sorgu, 2, "yalnız saklama silmesi + onay yazımı");
+  assert.equal(env.DB.sorgu, 4, "saklama silmeleri (işaret + not içeriği + not satırı) + onay yazımı");
   const sat = await env.DB.prepare("SELECT onayli FROM isaret WHERE kod = ? AND gorev = 5").bind(K1).first();
   assert.equal(sat.onayli, 1);
 });
