@@ -1,9 +1,10 @@
 import {
-  sayiTemizle, gorevDurumu, yukuCoz, v2Ayir, sifreCoz, hamYukuCoz, programYanitTuru, bugunTR, gunKilitli, gorevTarihi, gunAdi, kuyrukBirlestir, kuyruktanCikar, yukGecerli, cozmeDestekli, gorevIsaretli, soruSayisiGecerli, gonderilecekAdet,
+  sayiTemizle, gorevDurumu, yukuCoz, v2Ayir, sifreCoz, hamYukuCoz, programYanitTuru, bugunTR, gunKilitli, gorevTarihi, gunAdi, kuyrukBirlestir, kuyruktanCikar, yukGecerli, cozmeDestekli, gorevIsaretli, soruSayisiGecerli, gonderilecekAdet, notSifrele, notMetniGecerli, yeniNotKimligi,
 } from "./cekirdek.js";
 
 const HAFTA_ANAHTAR = "h500_haftalar";
 const KUYRUK_ANAHTAR = "h500_kuyruk";
+const NOT_ANAHTAR = "h500_notlar";   // { "<kod>|<tarih>": [{n, metin, zaman, id, h, a?, red?}] }
 const EN_COK_HAFTA = 26;
 const DERS_ADI = { TUR: "Türkçe", MAT: "Matematik", FEN: "Fen Bilimleri", INK: "İnkılap Tarihi", DIN: "Din Kültürü", ING: "İngilizce" };
 const MSG_KILIT = "Günü gelince işaretleyebilirsin";
@@ -12,6 +13,13 @@ const ROZET_ONAY = "✓ Koçun onayladı";
 const MSG_BEKLIYOR = "⏳ Koç onayı bekleniyor";
 const MSG_KAYIT = "kaydedildi ✓";
 const MSG_SAYI = "0 ile 999 arasında bir sayı yaz.";
+const MSG_NOT_KILIT = "Günü gelince yazabilirsin";
+const MSG_NOT_IPUCU = "Adını, telefonunu yazmana gerek yok; notunu yalnızca koçun okuyabilir. Gönderilen not değiştirilemez.";
+const MSG_NOT_COK = "Bugün çok not gönderildi.";
+const MSG_NOT_BEKLIYOR = "Gönderilmeyi bekliyor…";
+const MSG_NOT_GITTI = "Gönderildi ✓";
+const MSG_NOT_OKUNDU = "Koçun okudu ✓";
+const MSG_NOT_HATA = "Gönderilemedi (not çok eski ya da geçersiz).";
 const MSG_OFFLINE = "İnternet yok — işaretlerin telefonunda bekliyor, bağlanınca gönderilecek.";
 
 const $ = (id) => document.getElementById(id);
@@ -23,6 +31,12 @@ function oku(anahtar, varsayilan) {
     return Array.isArray(v) ? v : varsayilan;
   } catch { return varsayilan; }
 }
+function okuNesne(anahtar) {
+  try {
+    const v = JSON.parse(localStorage.getItem(anahtar));
+    return v && typeof v === "object" && !Array.isArray(v) ? v : {};
+  } catch { return {}; }
+}
 function yaz(anahtar, deger) {
   try { localStorage.setItem(anahtar, JSON.stringify(deger)); } catch { /* depolama yok */ }
 }
@@ -31,6 +45,10 @@ let hafta = null;       // çözülmüş yük
 let durum = new Map();  // g -> {t, onayli, zaman, adet}
 let taslak = new Map(); // g -> sayı kutusuna yazılan (henüz gönderilmemiş) metin
 let tepki = new Map();  // g -> {metin, red}
+let v2Anahtar = null;      // v2 bağlantıdaki hafta anahtarı (not alanı yalnız v2'de vardır)
+let notTaslak = new Map(); // tarih -> not kutusundaki henüz gönderilmemiş metin
+let notMesaj = new Map();  // tarih -> hata iletisi
+let sunucuNot = new Map(); // tarih -> [{id, okundu}] (GET /api/not)
 let hataGoster = false;
 let eskiTarayici = false; // bağlantıyı açmaya gereken DecompressionStream yok
 let programYok = false;   // kısa QR: sunucuda kayıt yok ya da çözülemedi
@@ -64,6 +82,8 @@ function ciz() {
   const odak = document.activeElement;
   const odakId = odak && odak.dataset && odak.dataset.adet ? odak.dataset.adet : null;
   const odakBas = odakId ? odak.selectionStart : null, odakSon = odakId ? odak.selectionEnd : null;
+  const notOdak = odak && odak.dataset && odak.dataset.not ? odak.dataset.not : null;
+  const notBas = notOdak ? odak.selectionStart : null, notSon = notOdak ? odak.selectionEnd : null;
   gunler.replaceChildren();
   const liste = oku(HAFTA_ANAHTAR, []);
   $("yardim").hidden = true;
@@ -85,7 +105,7 @@ function ciz() {
     const bugun = bugunTR(new Date());
     for (let gun = 0; gun < 7; gun++) {
       const gorevler = hafta.t.filter((g) => g[1] === gun);
-      if (!gorevler.length) continue;
+      if (!gorevler.length && !v2Anahtar) continue; // v1 bağlantıda not alanı yok: görevsiz gün çizilmez
       const tarih = gorevTarihi(bas, gun);
       const kilitli = gunKilitli(tarih, bugun);
       const kutu = el("div", "gun" + (tarih === bugun ? " bugun" : ""));
@@ -93,12 +113,21 @@ function ciz() {
       baslik.append(el("small", "", ggAa(tarih)));
       if (tarih === bugun) baslik.append(el("span", "gun-etiket", "Bugün"));
       kutu.append(baslik);
-      if (kilitli) kutu.append(el("p", "gun-not", MSG_KILIT));
+      if (!gorevler.length) kutu.append(el("p", "gun-yok", "Görev yok"));
+      else if (kilitli) kutu.append(el("p", "gun-not", MSG_KILIT));
       for (const g of gorevler) kutu.append(gorevCiz(g, tarih, kilitli));
+      if (v2Anahtar) kutu.append(notCiz(tarih, kilitli));
       gunler.append(kutu);
     }
   }
   haftalarimCiz(liste);
+  if (notOdak) { // yeniden çizim, yazmakta olan not kutusunun odağını almasın
+    const yeni = gunler.querySelector('textarea[data-not="' + notOdak + '"]');
+    if (yeni) {
+      yeni.focus();
+      try { yeni.setSelectionRange(notBas, notSon); } catch { /* seçim desteklenmiyor */ }
+    }
+  }
   if (odakId) { // yeniden çizim, yazmakta olan sayı kutusunun odağını almasın
     const yeni = gunler.querySelector('input[data-adet="' + odakId + '"]');
     if (yeni && !yeni.disabled) {
@@ -166,6 +195,144 @@ function adetCiz(id, tarih, kilitli, soru, d) {
   giris.addEventListener("blur", () => adetDegisti(id, tarih, soru)); // değişmemişse adetDegisti bir şey yapmaz
   satir.append(giris);
   return satir;
+}
+
+// ---- Koçuma not (yalnız v2 bağlantıda) ----
+const notVar = (x) => x.id !== null && x.id !== undefined;
+
+function notCiz(tarih, kilitli) {
+  const kap = el("div", "notkap");
+  kap.append(el("div", "not-baslik", "💬 Koçuma not"));
+  const depo = okuNesne(NOT_ANAHTAR)[hafta.k + "|" + tarih];
+  const yerel = Array.isArray(depo) ? depo : [];
+  const sunucu = sunucuNot.get(tarih) || [];
+  const yerelIdler = new Set(yerel.filter(notVar).map((x) => x.id));
+  for (const x of yerel) {
+    const satir = el("div", "not-satir");
+    satir.append(el("p", "not-metin", x.metin));
+    const s = notVar(x) ? sunucu.find((y) => y.id === x.id) : null;
+    let d = x.red ? MSG_NOT_HATA : notVar(x) ? MSG_NOT_GITTI : MSG_NOT_BEKLIYOR;
+    if (s && s.okundu) d += " · " + MSG_NOT_OKUNDU;
+    satir.append(el("p", "not-durum" + (x.red ? " red" : notVar(x) ? "" : " bekliyor"), d));
+    kap.append(satir);
+  }
+  // başka cihazdan gönderilenler: içerik bu telefonda yok, yalnız sayı ve durum
+  const baska = sunucu.filter((y) => !yerelIdler.has(y.id));
+  if (baska.length) {
+    const okunan = baska.filter((y) => y.okundu).length;
+    let d = yerel.length ? "Bu güne başka cihazdan " + baska.length + " not daha gönderildi" : "Bu güne " + baska.length + " not gönderildi";
+    if (okunan === baska.length) d += " · " + MSG_NOT_OKUNDU;
+    else if (okunan) d += " · " + okunan + " tanesini koç okudu";
+    kap.append(el("p", "not-durum", d));
+  }
+  if (kilitli) {
+    kap.append(el("p", "not-kilit", MSG_NOT_KILIT));
+    return kap;
+  }
+  const alan = document.createElement("textarea");
+  alan.className = "not-alan";
+  alan.rows = 3;
+  alan.maxLength = 500;
+  alan.placeholder = "Not yaz… (en çok 500 karakter)";
+  alan.dataset.not = tarih;
+  alan.setAttribute("aria-label", gunAdi(tarih) + " için koçuma not");
+  alan.value = notTaslak.get(tarih) || "";
+  const alt = el("div", "not-alt");
+  const sayac = el("span", "not-sayac", alan.value.length + "/500");
+  const dugme = el("button", "not-gonder", "Gönder");
+  dugme.type = "button";
+  dugme.disabled = !notMetniGecerli(alan.value);
+  alan.addEventListener("input", () => {
+    notTaslak.set(tarih, alan.value);
+    sayac.textContent = alan.value.length + "/500";
+    dugme.disabled = !notMetniGecerli(alan.value);
+  });
+  dugme.addEventListener("click", () => notGonder(tarih));
+  alt.append(sayac, dugme);
+  kap.append(alan, alt);
+  const m = notMesaj.get(tarih);
+  if (m) kap.append(el("p", "not-durum red", m));
+  kap.append(el("p", "not-ipucu", MSG_NOT_IPUCU));
+  return kap;
+}
+
+// Yeni not: telefona açık metinle kaydedilir (id yok = gönderilmedi), sonra gönderilmesi denenir.
+async function notGonder(tarih) {
+  const metin = (notTaslak.get(tarih) || "").trim();
+  if (!hafta || !v2Anahtar || !notMetniGecerli(metin)) return;
+  if (gunKilitli(tarih, bugunTR(new Date()))) return;
+  const depo = okuNesne(NOT_ANAHTAR);
+  const anahtar = hafta.k + "|" + tarih;
+  depo[anahtar] = (Array.isArray(depo[anahtar]) ? depo[anahtar] : []).concat([{
+    n: yeniNotKimligi(), metin, zaman: new Date().toISOString(), id: null, h: hafta.h, a: v2Anahtar,
+  }]);
+  yaz(NOT_ANAHTAR, depo);
+  notTaslak.delete(tarih);
+  notMesaj.delete(tarih);
+  ciz();
+  await notKuyruguBosalt();
+}
+
+function notGuncelle(kod, tarih, n, degistir) {
+  const depo = okuNesne(NOT_ANAHTAR);
+  const y = (depo[kod + "|" + tarih] || []).find((z) => z.n === n);
+  if (y) { degistir(y); yaz(NOT_ANAHTAR, depo); }
+}
+
+let notBosaltiliyor = false;
+async function notKuyruguBosalt() {
+  if (notBosaltiliyor) return;
+  notBosaltiliyor = true;
+  try {
+    const depo = okuNesne(NOT_ANAHTAR);
+    for (const anahtar of Object.keys(depo)) {
+      const [kod, tarih] = anahtar.split("|");
+      for (const x of depo[anahtar]) {
+        if (notVar(x) || x.red || !x.a || !x.h) continue;
+        let r;
+        try {
+          const c = await notSifrele(x.a, kod, x.h, tarih, x.metin);
+          r = await fetch("/api/not", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ k: kod, n: x.n, h: x.h, d: tarih, c }),
+          });
+        } catch { return; } // çevrimdışı: notlar telefonda bekler
+        if (r.status === 200) {
+          let j = null;
+          try { j = await r.json(); } catch { /* gövde okunamadı */ }
+          if (!j || typeof j.id !== "number") continue; // belirsiz: kuyrukta kalır, aynı kimlikle yeniden denenir
+          notGuncelle(kod, tarih, x.n, (y) => { y.id = j.id; delete y.a; });
+          notMesaj.delete(tarih);
+        } else if (r.status === 429) {
+          notMesaj.set(tarih, MSG_NOT_COK);
+          ciz();
+          return;
+        } else if (r.status === 400 || r.status === 413) {
+          notGuncelle(kod, tarih, x.n, (y) => { y.red = true; delete y.a; });
+        } // 5xx ve diğerleri: kuyrukta kalır
+      }
+    }
+  } finally { notBosaltiliyor = false; }
+  await notDurumOku();
+}
+
+// Sunucudaki not durumları (okundu bilgisi, başka cihazdan gelenler).
+async function notDurumOku() {
+  if (!hafta || !v2Anahtar) return;
+  const k = hafta.k;
+  try {
+    const r = await fetch("/api/not?k=" + encodeURIComponent(k), { cache: "no-store" });
+    if (!r.ok || !hafta || hafta.k !== k) return;
+    const j = await r.json();
+    const yeni = new Map();
+    for (const [id, tarih, , okundu] of j.notlar || []) {
+      if (!yeni.has(tarih)) yeni.set(tarih, []);
+      yeni.get(tarih).push({ id, okundu: okundu || null });
+    }
+    sunucuNot = yeni;
+    ciz();
+  } catch { /* çevrimdışı: yerel durum kalır */ }
 }
 
 function haftalarimCiz(liste) {
@@ -301,6 +468,7 @@ async function ac() {
   let yuk = location.hash.slice(1);
   try { yuk = decodeURIComponent(yuk); } catch { /* olduğu gibi */ }
   hafta = null; hataGoster = false; eskiTarayici = false; programYok = false; agBekle = false; tepki = new Map(); durum = new Map(); taslak = new Map();
+  v2Anahtar = null; notTaslak = new Map(); notMesaj = new Map(); sunucuNot = new Map();
   const v2 = v2Ayir(yuk);
   if (yuk && (!cozmeDestekli() || (v2 && !(globalThis.crypto && crypto.subtle)))) {
     hataGoster = true; eskiTarayici = true;
@@ -319,6 +487,7 @@ async function ac() {
       hafta = await hamYukuCoz(await sifreCoz(v2.a, c));
       if (!yukGecerli(hafta)) { hafta = null; throw new Error("gecersiz"); }
       haftaKaydet(yuk, hafta.h);
+      v2Anahtar = v2.a;
       if (tur === "tamam") {
         const yeni = { ...onbellek, [v2.i]: c };
         const anahtarlar = Object.keys(yeni);
@@ -342,10 +511,11 @@ async function ac() {
   }
   ciz();
   await kuyruguBosalt();
+  await notKuyruguBosalt();
 }
 
 window.addEventListener("hashchange", ac);
-window.addEventListener("online", () => { if (agBekle) ac(); else kuyruguBosalt(); });
+window.addEventListener("online", () => { if (agBekle) ac(); else { kuyruguBosalt(); notKuyruguBosalt(); } });
 window.addEventListener("pagehide", taslaklariGonder);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") taslaklariGonder(); });
 ac();

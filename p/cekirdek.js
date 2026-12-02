@@ -151,3 +151,50 @@ export function cozmeDestekli(ortam = globalThis) {
 export function gorevIsaretli(d) {
   return !!(d && (d.t || d.onayli));
 }
+
+// ---- Öğrenci notu (v2 bağlantı): koça giden not telefonda şifrelenir, sunucu açık metni görmez. ----
+// not_anahtari = HMAC-SHA256(hafta anahtarı 16 bayt, "not")[:16]; AES-128-GCM, nonce 12 bayt,
+// AAD = "<kod>|<hafta>|<tarih>"; c = base64url(nonce + şifreli metin + etiket). Masaüstü (Python) ile aynıdır.
+function bayt64url(b) {
+  let s = "";
+  for (const x of b) s += String.fromCharCode(x);
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+export async function notAnahtari(aB64) {
+  const hmac = await crypto.subtle.importKey("raw", b64urlBayt(aB64), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const ozet = new Uint8Array(await crypto.subtle.sign("HMAC", hmac, new TextEncoder().encode("not")));
+  return crypto.subtle.importKey("raw", ozet.slice(0, 16), "AES-GCM", false, ["encrypt", "decrypt"]);
+}
+
+export async function notSifrele(aB64, kod, hafta, tarih, metin, nonce) {
+  const iv = nonce || crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv, additionalData: new TextEncoder().encode(`${kod}|${hafta}|${tarih}`) },
+    await notAnahtari(aB64), new TextEncoder().encode(metin)));
+  const out = new Uint8Array(12 + ct.length);
+  out.set(iv, 0);
+  out.set(ct, 12);
+  return bayt64url(out);
+}
+
+export async function notCoz(aB64, kod, hafta, tarih, c) {
+  const ham = b64urlBayt(c);
+  if (ham.length < 29) throw new Error("gecersiz not");
+  const acik = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: ham.slice(0, 12), additionalData: new TextEncoder().encode(`${kod}|${hafta}|${tarih}`) },
+    await notAnahtari(aB64), ham.slice(12));
+  return new TextDecoder().decode(acik);
+}
+
+// Kırpılmış not 1-500 karakter mi.
+export function notMetniGecerli(metin) {
+  if (typeof metin !== "string") return false;
+  const n = metin.trim().length;
+  return n >= 1 && n <= 500;
+}
+
+// İstemci not kimliği: 16 rastgele bayt, 22 karakter base64url (yeniden gönderimde çift not olmasın diye).
+export function yeniNotKimligi() {
+  return bayt64url(crypto.getRandomValues(new Uint8Array(16)));
+}

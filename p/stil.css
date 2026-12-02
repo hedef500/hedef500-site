@@ -57,3 +57,18 @@ main { max-width: 40rem; margin: 0 auto; padding: .75rem .75rem 1rem; }
 .rozet { display: inline-block; margin-top: .3rem; padding: .15rem .6rem; border-radius: 999px; font-size: .8rem; font-weight: 700; }
 .rozet.onay { background: var(--yesil); color: #fff; }
 .durum.bekliyor { color: #6B7785; }
+/* Koçuma not (yalnız v2 bağlantı) */
+.gun-yok { margin: 0; padding: .55rem .9rem; font-size: .9rem; color: var(--soluk); }
+.notkap { border-top: 1px solid var(--cizgi); padding: .7rem .9rem .8rem; background: #FAFCFD; }
+.not-baslik { font-weight: 700; font-size: .95rem; margin: 0 0 .4rem; }
+.not-satir { margin: 0 0 .5rem; padding: .45rem .65rem; background: #fff; border: 1px solid var(--cizgi); border-radius: 10px; }
+.not-metin { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .95rem; }
+.not-durum { margin: .15rem 0 0; font-size: .82rem; font-weight: 600; color: var(--yesil); }
+.not-durum.bekliyor { color: #6B7785; }
+.not-durum.red { color: #B4531A; }
+.not-kilit, .not-ipucu { margin: .35rem 0 0; font-size: .82rem; color: var(--soluk); }
+.not-alan { display: block; width: 100%; min-height: 4.5rem; padding: .55rem .65rem; font: inherit; font-size: 1rem; color: var(--metin); background: #fff; border: 2px solid var(--petrol); border-radius: 8px; resize: vertical; }
+.not-alt { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-top: .4rem; }
+.not-sayac { font-size: .82rem; color: var(--soluk); }
+.not-gonder { min-height: 2.75rem; padding: .4rem 1.4rem; font: inherit; font-weight: 700; color: #fff; background: var(--petrol); border: 0; border-radius: 8px; cursor: pointer; }
+.not-gonder:disabled { background: var(--cizgi); color: var(--soluk); cursor: default; }

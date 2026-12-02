@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   yukuCoz, bugunTR, gunKilitli, gorevTarihi, kuyrukBirlestir, gunAdi, kuyruktanCikar, yukGecerli, cozmeDestekli, gorevIsaretli, soruSayisiGecerli, gonderilecekAdet,
+  notSifrele, notCoz, notMetniGecerli, yeniNotKimligi,
 } from "../p/cekirdek.js";
 import { bugunTR as sunucuBugunTR } from "../functions/_lib/kurallar.js";
 
@@ -200,4 +201,40 @@ test("gorevDurumu: onayli > bekliyor > bos", () => {
   assert.equal(gorevDurumu({ t: 1, onayli: 0 }), "bekliyor");
   assert.equal(gorevDurumu({ t: 0, onayli: 0 }), "bos");
   assert.equal(gorevDurumu(undefined), "bos");
+});
+
+const A64 = (b) => Buffer.from(b).toString("base64url");
+
+test("not şifrele/çöz gidiş-dönüş; AAD farklı tarihte çözülmez", async () => {
+  const a = A64(new Uint8Array(16).fill(7));
+  const kod = "K".repeat(22);
+  const c = await notSifrele(a, kod, "2026-11-30", "2026-12-01", "Merhaba öğretmenim ğüşiçö");
+  assert.equal(await notCoz(a, kod, "2026-11-30", "2026-12-01", c), "Merhaba öğretmenim ğüşiçö");
+  await assert.rejects(() => notCoz(a, kod, "2026-11-30", "2026-12-02", c));
+  await assert.rejects(() => notCoz(a, kod, "2026-12-07", "2026-12-01", c));
+  await assert.rejects(() => notCoz(A64(new Uint8Array(16).fill(8)), kod, "2026-11-30", "2026-12-01", c));
+  assert.notEqual(c, await notSifrele(a, kod, "2026-11-30", "2026-12-01", "Merhaba öğretmenim ğüşiçö")); // rastgele nonce
+});
+
+test("ornek_not.json: sabit nonce ile notSifrele beklenen c'yi verir", async () => {
+  const o = JSON.parse(readFileSync(new URL("./ornek_not.json", import.meta.url), "utf8"));
+  const nonce = new Uint8Array(Buffer.from(o.nonce, "base64url"));
+  assert.equal(nonce.length, 12);
+  assert.equal(await notSifrele(o.a, o.kod, o.hafta, o.tarih, o.metin, nonce), o.c);
+  assert.equal(await notCoz(o.a, o.kod, o.hafta, o.tarih, o.c), o.metin);
+});
+
+test("notMetniGecerli: '' ve 501 kr. false, '  a ' true", () => {
+  assert.equal(notMetniGecerli(""), false);
+  assert.equal(notMetniGecerli("   "), false);
+  assert.equal(notMetniGecerli("x".repeat(501)), false);
+  assert.equal(notMetniGecerli("x".repeat(500)), true);
+  assert.equal(notMetniGecerli("  a "), true);
+  assert.equal(notMetniGecerli(null), false);
+});
+
+test("yeniNotKimligi: 22 karakter base64url, her seferinde farklı", () => {
+  const a = yeniNotKimligi(), b = yeniNotKimligi();
+  assert.match(a, /^[A-Za-z0-9_-]{22}$/);
+  assert.notEqual(a, b);
 });
