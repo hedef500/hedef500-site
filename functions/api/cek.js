@@ -47,13 +47,15 @@ export const onRequestPost = guvenli(async (context) => {
   return eskiDal(env, now, g);
 });
 
-async function isaretleriOku(env, kodlar) {
+// koc: true ise koc tablosunda kaydı olan kodlar sorguda süzülür (eski biçim; ek sorgu gerektirmez).
+async function isaretleriOku(env, kodlar, kocSuz) {
   const isaretler = [];
   if (kodlar.length > 0) {
     const { results } = await env.DB
       .prepare(
         "SELECT kod, gorev, tamam, zaman, adet FROM isaret " +
-        "WHERE kod IN (SELECT value FROM json_each(?)) AND (tamam = 1 OR zaman IS NOT NULL) ORDER BY kod, gorev"
+        "WHERE kod IN (SELECT value FROM json_each(?)) AND (tamam = 1 OR zaman IS NOT NULL) " +
+        (kocSuz ? "AND kod NOT IN (SELECT kod FROM koc) " : "") + "ORDER BY kod, gorev"
       )
       .bind(JSON.stringify(kodlar))
       .all();
@@ -62,14 +64,15 @@ async function isaretleriOku(env, kodlar) {
   return isaretler;
 }
 
-async function onaylariYaz(env, zaman, onaylar) {
+async function onaylariYaz(env, zaman, onaylar, kocSuz) {
   // Sabit sayıda sorgu: tüm onaylar tek ifadede.
   if (onaylar.length === 0) return;
   await env.DB
     .prepare(
       "INSERT INTO isaret (kod, gorev, tarih, tamam, onayli, zaman, degisme) " +
       "SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]'), 0, " +
-      "json_extract(value, '$[3]'), NULL, ? FROM json_each(?) WHERE true " +
+      "json_extract(value, '$[3]'), NULL, ? FROM json_each(?) " +
+      (kocSuz ? "WHERE json_extract(value, '$[0]') NOT IN (SELECT kod FROM koc) " : "WHERE true ") +
       "ON CONFLICT(kod, gorev) DO UPDATE SET onayli = excluded.onayli, degisme = excluded.degisme"
     )
     .bind(zaman, JSON.stringify(onaylar))
@@ -78,17 +81,8 @@ async function onaylariYaz(env, zaman, onaylar) {
 
 // Eski Hedef500 (3.52-3.55): yalnız koc tablosunda kaydı OLMAYAN kodlar bugünkü gibi işlenir.
 async function eskiDal(env, now, g) {
-  const tum = [...new Set([...g.kodlar, ...g.onaylar.map((o) => o[0])])];
-  const kayitli = new Set();
-  if (tum.length > 0) {
-    const { results } = await env.DB
-      .prepare("SELECT kod FROM koc WHERE kod IN (SELECT value FROM json_each(?))")
-      .bind(JSON.stringify(tum))
-      .all();
-    for (const r of results) kayitli.add(r.kod);
-  }
-  await onaylariYaz(env, now.toISOString(), g.onaylar.filter((o) => !kayitli.has(o[0])));
-  return yanit({ isaretler: await isaretleriOku(env, g.kodlar.filter((k) => !kayitli.has(k))) });
+  await onaylariYaz(env, now.toISOString(), g.onaylar, true);
+  return yanit({ isaretler: await isaretleriOku(env, g.kodlar, true) });
 }
 
 async function yeniDal(env, now, g) {
