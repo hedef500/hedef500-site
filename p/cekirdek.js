@@ -64,6 +64,19 @@ export function bugunTR(now) {
   return new Date(now.getTime() + TR_KAYMA_MS).toISOString().slice(0, 10);
 }
 
+// Sayı kutusu: yalnız 0-9 rakamları, en çok 3 hane (yazarken / yapıştırırken temizlenir).
+export function sayiTemizle(metin) {
+  return String(metin ?? "").replace(/[^0-9]/g, "").slice(0, 3);
+}
+
+// Görevin öğrencideki görünümü: "onayli" (koç onayladı / Tamamlandı yaptı), "bekliyor" (öğrenci yaptım dedi, onay
+// bekleniyor), "bos".
+export function gorevDurumu(d) {
+  if (d && d.onayli) return "onayli";
+  if (d && d.t) return "bekliyor";
+  return "bos";
+}
+
 export function gunKilitli(gorevTarihiStr, bugun) {
   return gorevTarihiStr > bugun;
 }

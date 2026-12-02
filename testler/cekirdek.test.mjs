@@ -180,3 +180,24 @@ test("programYanitTuru: 200 tamam, 404/400 yok, ağ / 5xx / 429 ağ", () => {
   assert.equal(programYanitTuru(400), "yok");
   for (const s of [0, 429, 500, 502, 503, null, undefined]) assert.equal(programYanitTuru(s), "ag", String(s));
 });
+
+// 3.54 (kullanıcı): sayı kutusu yalnız rakam, en çok 3 hane (9999 ve yapıştırılan metin girilemesin)
+import { sayiTemizle, gorevDurumu } from "../p/cekirdek.js";
+test("sayiTemizle: rakam dışını atar, en çok 3 hane", () => {
+  assert.equal(sayiTemizle("9999"), "999");
+  assert.equal(sayiTemizle("abc12x3"), "123");
+  assert.equal(sayiTemizle("  45 soru"), "45");
+  assert.equal(sayiTemizle("merhaba"), "");
+  assert.equal(sayiTemizle("-5"), "5");
+  assert.equal(sayiTemizle("٣٤"), "");            // yalnız 0-9
+  assert.equal(sayiTemizle(undefined), "");
+});
+
+// 3.54 (kullanıcı): koçun onayı öğrencinin işaretinden ayırt edilsin
+test("gorevDurumu: onayli > bekliyor > bos", () => {
+  assert.equal(gorevDurumu({ t: 1, onayli: 1 }), "onayli");
+  assert.equal(gorevDurumu({ t: 0, onayli: 1 }), "onayli");      // koç kendisi Tamamlandı yaptı
+  assert.equal(gorevDurumu({ t: 1, onayli: 0 }), "bekliyor");
+  assert.equal(gorevDurumu({ t: 0, onayli: 0 }), "bos");
+  assert.equal(gorevDurumu(undefined), "bos");
+});

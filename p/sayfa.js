@@ -1,5 +1,5 @@
 import {
-  yukuCoz, v2Ayir, sifreCoz, hamYukuCoz, programYanitTuru, bugunTR, gunKilitli, gorevTarihi, gunAdi, kuyrukBirlestir, kuyruktanCikar, yukGecerli, cozmeDestekli, gorevIsaretli, soruSayisiGecerli, gonderilecekAdet,
+  sayiTemizle, gorevDurumu, yukuCoz, v2Ayir, sifreCoz, hamYukuCoz, programYanitTuru, bugunTR, gunKilitli, gorevTarihi, gunAdi, kuyrukBirlestir, kuyruktanCikar, yukGecerli, cozmeDestekli, gorevIsaretli, soruSayisiGecerli, gonderilecekAdet,
 } from "./cekirdek.js";
 
 const HAFTA_ANAHTAR = "h500_haftalar";
@@ -8,6 +8,8 @@ const EN_COK_HAFTA = 26;
 const DERS_ADI = { TUR: "Türkçe", MAT: "Matematik", FEN: "Fen Bilimleri", INK: "İnkılap Tarihi", DIN: "Din Kültürü", ING: "İngilizce" };
 const MSG_KILIT = "Günü gelince işaretleyebilirsin";
 const MSG_ONAY = "Koçun onayladı ✓";
+const ROZET_ONAY = "✓ Koçun onayladı";
+const MSG_BEKLIYOR = "⏳ Koç onayı bekleniyor";
 const MSG_KAYIT = "kaydedildi ✓";
 const MSG_SAYI = "0 ile 999 arasında bir sayı yaz.";
 const MSG_OFFLINE = "İnternet yok — işaretlerin telefonunda bekliyor, bağlanınca gönderilecek.";
@@ -111,7 +113,8 @@ function gorevCiz(g, tarih, kilitli) {
   const d = durum.get(id) || { t: 0, onayli: 0 };
   const konu = konuI >= 0 ? hafta.K[konuI] : "";
   const etkinlik = etkI >= 0 ? hafta.E[etkI] : "";
-  const kap = el("div", "gorev-kap");
+  const gd = gorevDurumu(d);
+  const kap = el("div", "gorev-kap" + (gd === "onayli" ? " onayli" : ""));
   const b = el("button", "gorev" + (d.onayli ? " onayli" : "") + (kilitli ? " kilitli" : ""));
   b.type = "button";
   b.setAttribute("role", "checkbox");
@@ -129,8 +132,10 @@ function gorevCiz(g, tarih, kilitli) {
   if (ek.length) m.append(el("span", "detay", ek.join(" • ")));
   if (aciklama) m.append(el("span", "acik", aciklama));
   const t = tepki.get(id);
-  if (d.onayli) m.append(el("span", "durum", MSG_ONAY));
+  // 3.54: koçun onayı öğrencinin işaretinden açıkça ayrılır (yeşil rozet + kartın solunda yeşil şerit)
+  if (gd === "onayli") m.append(el("span", "rozet onay", ROZET_ONAY));
   else if (t) m.append(el("span", "durum" + (t.red ? " red" : ""), t.metin));
+  else if (gd === "bekliyor") m.append(el("span", "durum bekliyor", MSG_BEKLIYOR));
   b.append(m);
   b.addEventListener("click", () => dokun(id, tarih, kilitli, soru));
   kap.append(b);
@@ -146,13 +151,17 @@ function adetCiz(id, tarih, kilitli, soru, d) {
   giris.type = "text";
   giris.inputMode = "numeric";
   giris.pattern = "[0-9]*";
-  giris.maxLength = 4;
+  giris.maxLength = 3;
   giris.autocomplete = "off";
   giris.dataset.adet = String(id);
   giris.setAttribute("aria-label", "Çözdüğün soru sayısı");
   giris.value = taslak.has(id) ? taslak.get(id) : typeof d.adet === "number" ? String(d.adet) : d.onayli ? "" : String(soru);
   giris.disabled = !!d.onayli || kilitli;
-  giris.addEventListener("input", () => { taslak.set(id, giris.value); });
+  giris.addEventListener("input", () => {      // yalnız rakam, en çok 3 hane (yapıştırılan metin de temizlenir)
+    const temiz = sayiTemizle(giris.value);
+    if (temiz !== giris.value) giris.value = temiz;
+    taslak.set(id, giris.value);
+  });
   giris.addEventListener("change", () => adetDegisti(id, tarih, soru));
   giris.addEventListener("blur", () => adetDegisti(id, tarih, soru)); // değişmemişse adetDegisti bir şey yapmaz
   satir.append(giris);
