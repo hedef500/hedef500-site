@@ -35,6 +35,14 @@ export async function sifreCoz(aB64, cB64) {
   return new Uint8Array(acik);
 }
 
+// /api/program yanıtı: "tamam" | "yok" (kayıt yok / bozuk bağlantı) | "ag" (internet ya da sunucu sorunu; bağlantı doğru,
+// sonra yeniden denenir). Ağ hatasında durum 0 / null verilir.
+export function programYanitTuru(durum) {
+  if (durum === 200) return "tamam";
+  if (durum === 404 || durum === 400) return "yok";
+  return "ag";
+}
+
 // Ham deflate baytları -> JSON (v1 yapısı).
 export async function hamYukuCoz(bayt) {
   const akis = new Blob([bayt]).stream().pipeThrough(new DecompressionStream("deflate-raw"));

@@ -171,3 +171,12 @@ test("v2: Python'un şifrelediği yük JS'te çözülür ve v1 ile aynı sonucu 
   assert.deepEqual(d, await yukuCoz(o.v1));
   await assert.rejects(() => sifreCoz("AAAAAAAAAAAAAAAAAAAAAA", o.c));          // yanlış anahtar
 });
+
+// son denetim I3: ağ sorunu "kayıt yok" sayılmaz (öğrenciye boşuna "yeni bağlantı iste" denmesin)
+import { programYanitTuru } from "../p/cekirdek.js";
+test("programYanitTuru: 200 tamam, 404/400 yok, ağ / 5xx / 429 ağ", () => {
+  assert.equal(programYanitTuru(200), "tamam");
+  assert.equal(programYanitTuru(404), "yok");
+  assert.equal(programYanitTuru(400), "yok");
+  for (const s of [0, 429, 500, 502, 503, null, undefined]) assert.equal(programYanitTuru(s), "ag", String(s));
+});

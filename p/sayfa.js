@@ -1,5 +1,5 @@
 import {
-  yukuCoz, v2Ayir, sifreCoz, hamYukuCoz, bugunTR, gunKilitli, gorevTarihi, gunAdi, kuyrukBirlestir, kuyruktanCikar, yukGecerli, cozmeDestekli, gorevIsaretli, soruSayisiGecerli, gonderilecekAdet,
+  yukuCoz, v2Ayir, sifreCoz, hamYukuCoz, programYanitTuru, bugunTR, gunKilitli, gorevTarihi, gunAdi, kuyrukBirlestir, kuyruktanCikar, yukGecerli, cozmeDestekli, gorevIsaretli, soruSayisiGecerli, gonderilecekAdet,
 } from "./cekirdek.js";
 
 const HAFTA_ANAHTAR = "h500_haftalar";
@@ -32,6 +32,8 @@ let tepki = new Map();  // g -> {metin, red}
 let hataGoster = false;
 let eskiTarayici = false; // bağlantıyı açmaya gereken DecompressionStream yok
 let programYok = false;   // kısa QR: sunucuda kayıt yok ya da çözülemedi
+let agBekle = false;      // kısa QR: internet / sunucu sorunu — bağlantı gelince yeniden açılır
+const PROGRAM_ONBELLEK = "hedef500_program";   // i -> şifreli veri (son açılanlar; internetsizken yeniden açmak için)
 
 function haftaKaydet(yuk, h) {
   const liste = oku(HAFTA_ANAHTAR, []).filter((x) => x && x.yuk !== yuk && x.h !== h);
@@ -64,11 +66,14 @@ function ciz() {
   const liste = oku(HAFTA_ANAHTAR, []);
   $("yardim").hidden = true;
   $("hata").hidden = true;
+  $("yok").hidden = true;
+  $("ag").hidden = true;
   $("eski").hidden = true;
   if (!hafta) {
     $("hafta-bilgi").hidden = true;
     $("hata").hidden = !hataGoster || eskiTarayici || programYok;
-    $("yok").hidden = !hataGoster || !programYok;
+    $("yok").hidden = !hataGoster || !programYok || agBekle;
+    $("ag").hidden = !hataGoster || !agBekle;
     $("eski").hidden = !hataGoster || !eskiTarayici;
     $("yardim").hidden = hataGoster || liste.length > 0;
   } else {
@@ -286,19 +291,34 @@ async function kuyruguBosalt() {
 async function ac() {
   let yuk = location.hash.slice(1);
   try { yuk = decodeURIComponent(yuk); } catch { /* olduğu gibi */ }
-  hafta = null; hataGoster = false; eskiTarayici = false; programYok = false; tepki = new Map(); durum = new Map(); taslak = new Map();
+  hafta = null; hataGoster = false; eskiTarayici = false; programYok = false; agBekle = false; tepki = new Map(); durum = new Map(); taslak = new Map();
   const v2 = v2Ayir(yuk);
   if (yuk && (!cozmeDestekli() || (v2 && !(globalThis.crypto && crypto.subtle)))) {
     hataGoster = true; eskiTarayici = true;
   } else if (v2) {
     // kısa QR: şifreli program sunucudan gelir, anahtar bağlantıda (sunucuya gitmez)
+    const onbellek = oku(PROGRAM_ONBELLEK, {});
+    let c = null, tur;
     try {
       const r = await fetch("/api/program?i=" + v2.i, { cache: "no-store" });
-      if (!r.ok) throw new Error("yok");
-      hafta = await hamYukuCoz(await sifreCoz(v2.a, (await r.json()).c));
+      tur = programYanitTuru(r.status);
+      if (tur === "tamam") c = (await r.json()).c;
+    } catch { tur = "ag"; }
+    if (tur === "ag" && typeof onbellek[v2.i] === "string") c = onbellek[v2.i];   // internetsiz: son açılan hali
+    try {
+      if (!c) throw new Error(tur);
+      hafta = await hamYukuCoz(await sifreCoz(v2.a, c));
       if (!yukGecerli(hafta)) { hafta = null; throw new Error("gecersiz"); }
       haftaKaydet(yuk, hafta.h);
-    } catch { hataGoster = true; programYok = true; }
+      if (tur === "tamam") {
+        const yeni = { ...onbellek, [v2.i]: c };
+        const anahtarlar = Object.keys(yeni);
+        for (const k of anahtarlar.slice(0, Math.max(0, anahtarlar.length - 12))) delete yeni[k];   // en çok 12 hafta
+        yaz(PROGRAM_ONBELLEK, yeni);
+      }
+    } catch (h) {
+      hataGoster = true; programYok = true; agBekle = h && h.message === "ag";
+    }
   } else if (yuk) {
     try {
       hafta = await yukuCoz(yuk);
@@ -316,7 +336,7 @@ async function ac() {
 }
 
 window.addEventListener("hashchange", ac);
-window.addEventListener("online", kuyruguBosalt);
+window.addEventListener("online", () => { if (agBekle) ac(); else kuyruguBosalt(); });
 window.addEventListener("pagehide", taslaklariGonder);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") taslaklariGonder(); });
 ac();
