@@ -537,7 +537,7 @@
   form.addEventListener("submit", function () {
     // Açık rızanın kaydı Google'daki yanıtta da dursun: gönderilen mesaja rıza satırı eklenir, kutudaki metin aynı kalır.
     var mesaj = document.getElementById("f-mesaj"), asil = mesaj.value;
-    mesaj.value = asil + "\n\n[Açık rıza: yurt dışına aktarım onaylandı · Açık Rıza Metni s1.0 · " + new Date().toISOString() + "]";
+    mesaj.value = asil + "\n\n[Açık rıza: yurt dışına aktarım onaylandı · Açık Rıza Metni s1.1 · " + new Date().toISOString() + "]";
     setTimeout(function () { mesaj.value = asil; }, 0);
     bekliyor = true; dugme.disabled = true; durum.className = "form-durum"; durum.textContent = "Gönderiliyor…";
     zaman = setTimeout(function () {
