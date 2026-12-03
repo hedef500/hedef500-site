@@ -73,3 +73,4 @@ main { max-width: 40rem; margin: 0 auto; padding: .75rem .75rem 1rem; }
 .not-gonder { min-height: 2.75rem; padding: .4rem 1.4rem; font: inherit; font-weight: 700; color: #fff; background: var(--petrol); border: 0; border-radius: 8px; cursor: pointer; }
 .not-gonder:disabled { background: var(--cizgi); color: var(--soluk); cursor: default; }
 .not-ac { display: block; width: 100%; min-height: 2.75rem; padding: .4rem .7rem; font: inherit; font-size: .95rem; font-weight: 600; text-align: left; color: var(--petrol); background: #fff; border: 1px dashed var(--petrol); border-radius: 8px; cursor: pointer; }
+.alt-bilgi a { color: inherit; }

@@ -185,18 +185,41 @@ details p { margin: 0 0 1.2rem; color: #33405A; }
 .gizlilik-ayrinti summary::after { right: 0; width: 0.42rem; height: 0.42rem; border-color: var(--nane); border-width: 0 2px 2px 0; }
 .gizlilik-ayrinti p { margin: 0.5rem 0 0; color: #93A5BD; font-size: 0.95rem; }
 
-/* iletişim: e-posta kartı (3.60 dönemi: site form ile kişisel veri toplamaz) */
+/* iletişim: sitenin içindeki form (gönderim Google Form'a) */
 .iletisim { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: clamp(2rem, 5vw, 5rem); align-items: start; }
 .iletisim-giris p { color: #B9C7D9; font-size: 1.1rem; }
 .iletisim-giris .iletisim-not { font-size: 0.95rem; color: #8FA3BD; border-left: 3px solid var(--turuncu); padding-left: 0.8rem; }
-.eposta-kart { background: var(--gece-2); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 14px; padding: clamp(1.5rem, 3.5vw, 2.4rem); }
-.eposta-etiket { display: block; font: 600 0.85rem/1 var(--baslik); letter-spacing: 0.08em; text-transform: uppercase; color: #8FA3BD; }
-.eposta-adres { display: inline-block; margin-top: 0.6rem; font: 600 clamp(1.4rem, 1.1rem + 1.4vw, 2.1rem)/1.15 var(--baslik); color: #fff;
-  text-decoration: none; border-bottom: 2px solid var(--nane); overflow-wrap: anywhere; }
-.eposta-adres:hover { color: var(--nane); }
-.eposta-kart p { color: #C3D0E0; margin-top: 1.4rem; }
-.eposta-konular { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.8rem; }
-.eposta-kart .eposta-alt { font-size: 0.92rem; color: #8FA3BD; border-top: 1px solid rgba(255, 255, 255, 0.08); padding-top: 1rem; }
+.form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.1rem 1.2rem; background: var(--gece-2);
+  border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 14px; padding: clamp(1.3rem, 3vw, 2rem); }
+.alan { display: grid; gap: 0.4rem; }
+.alan-genis { grid-column: 1 / -1; }
+.alan label { font: 600 0.98rem/1.2 var(--baslik); color: #fff; }
+.alan label span { font: 400 0.85rem var(--govde); color: #8FA3BD; margin-left: 0.3rem; }
+.form input:not([type=checkbox]), .form select, .form textarea {
+  width: 100%; font: inherit; color: var(--metin); background: #fff; border: 2px solid transparent; border-radius: 8px;
+  padding: 0.65rem 0.8rem; }
+.form textarea { resize: vertical; min-height: 7rem; }
+.form input:focus, .form select:focus, .form textarea:focus { outline: none; border-color: var(--nane); }
+.form input:user-invalid, .form textarea:user-invalid, .form select:user-invalid { border-color: #F08A7E; }
+.onay { display: flex; gap: 0.7rem; align-items: flex-start; color: #C3D0E0; font-size: 0.97rem; cursor: pointer; }
+.onay input { width: 1.2rem; height: 1.2rem; margin-top: 0.2rem; accent-color: var(--nane); flex: none; }
+.gonder { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
+.gonder .dugme { border: 0; cursor: pointer; }
+.gonder .dugme:disabled { opacity: 0.6; cursor: wait; }
+.form-durum { margin: 0; color: #C3D0E0; }
+.form-durum.tamam { color: var(--nane); font-weight: 600; }
+.form-durum.hata { color: #F8B4AB; font-weight: 600; }
+.iletisim-not a { color: var(--nane); }
+.eposta-secenek { margin-top: 1.6rem; color: #B9C7D9; font-size: 0.98rem; display: grid; gap: 0.35rem; }
+.eposta-satir { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem; }
+.eposta-satir a { color: #fff; font: 600 1.15rem/1.2 var(--baslik); text-decoration-color: var(--nane); }
+.kopyala { font: 600 0.85rem/1 var(--govde); color: var(--nane); background: transparent; border: 1.5px solid rgba(94, 230, 208, 0.5);
+  border-radius: 6px; padding: 0.35rem 0.6rem; cursor: pointer; }
+.kopyala:hover { background: rgba(94, 230, 208, 0.1); }
+.onay a { color: var(--nane); }
+.gizlilik-baglanti { color: var(--nane); font-weight: 600; text-decoration: none; }
+.gizlilik-baglanti:hover { text-decoration: underline; }
+.alt a { color: #A9BBD3; }
 
 /* alt bilgi */
 .alt { background: #0A1730; color: #7D90AA; font-size: 0.92rem; padding: 2rem 0; }
@@ -339,3 +362,40 @@ details p { margin: 0 0 1.2rem; color: #33405A; }
 .canli[data-adim="3"] .rutin, .canli[data-adim="4"] .rutin { opacity: 1; transform: none; }
 .canli[data-adim="3"] .rutin { transition-delay: 1.5s; }
 @media (max-width: 640px) { .eksik small { float: none; display: block; } }
+
+/* gizlilik politikası ve KVKK aydınlatma metni (/gizlilik) */
+.politika-bas { background: var(--gece); color: #D5E0EE; padding: clamp(3rem, 2rem + 4vw, 5rem) 0 clamp(2.4rem, 2rem + 2vw, 3.4rem); }
+.politika-bas h1 { color: #fff; font-size: clamp(2rem, 1.4rem + 2.4vw, 3rem); font-weight: 600; margin-top: 0.6rem; }
+.politika-ust { margin: 0; font: 600 0.85rem/1.3 var(--baslik); letter-spacing: 0.06em; text-transform: uppercase; color: var(--nane); }
+.politika-tarih { margin: 1rem 0 0; color: #8FA3BD; }
+.politika-govde { padding: clamp(2.4rem, 2rem + 2vw, 3.6rem) 0 clamp(3rem, 2rem + 3vw, 5rem); }
+.politika-govde section { margin-top: 2.8rem; scroll-margin-top: 5rem; }
+.politika-govde h2 { font-size: clamp(1.4rem, 1.2rem + 0.8vw, 1.75rem); }
+.politika-govde h3 { font-size: 1.12rem; margin-top: 1.8rem; }
+.politika-govde p, .politika-govde li { max-width: 68ch; }
+.politika-govde ul { padding-left: 1.2rem; }
+.politika-govde li { margin: 0.35rem 0; }
+.politika-ozet { background: var(--kagit); border: 1px solid var(--cizgi); border-left: 4px solid var(--petrol); border-radius: 12px;
+  padding: 1.4rem 1.6rem; }
+.politika-ozet h2 { font-size: 1.25rem; }
+.politika-ozet ul { margin: 0.8rem 0 0; }
+.politika-icindekiler { margin-top: 2rem; }
+.politika-icindekiler h2 { font-size: 1.1rem; color: var(--soluk); }
+.politika-icindekiler ol { margin: 0.6rem 0 0; padding-left: 1.4rem; columns: 2 16rem; column-gap: 2rem; }
+.politika-icindekiler li { margin: 0.2rem 0; break-inside: avoid; }
+.politika-kunye { display: grid; grid-template-columns: max-content 1fr; gap: 0.5rem 1.4rem; background: var(--kagit);
+  border: 1px solid var(--cizgi); border-radius: 12px; padding: 1.1rem 1.4rem; margin: 1.2rem 0 0; }
+.politika-kunye dt { font-weight: 700; color: var(--gece); }
+.politika-kunye dd { margin: 0; }
+.yer-tutucu { background: #FFF1D6; color: #7A4A00; border: 1px dashed #E0A040; border-radius: 6px; padding: 0.05rem 0.4rem; }
+.tablo-sar { overflow-x: auto; margin-top: 1rem; }
+.politika-tablo { width: 100%; border-collapse: collapse; background: var(--kagit); border: 1px solid var(--cizgi); font-size: 0.98rem; }
+.politika-tablo th, .politika-tablo td { text-align: left; vertical-align: top; padding: 0.7rem 0.9rem; border-bottom: 1px solid var(--cizgi); }
+.politika-tablo thead th { background: #EAF0F6; font: 600 0.92rem/1.3 var(--baslik); color: var(--gece); }
+.politika-tablo tbody th { font-weight: 600; color: var(--gece); width: 34%; }
+.politika-not { border-left: 3px solid var(--turuncu); padding-left: 0.9rem; color: var(--soluk); }
+.politika-geri { margin-top: 3rem; }
+@media (max-width: 640px) {
+  .politika-kunye { grid-template-columns: 1fr; gap: 0.1rem; }
+  .politika-kunye dd { margin-bottom: 0.6rem; }
+}
