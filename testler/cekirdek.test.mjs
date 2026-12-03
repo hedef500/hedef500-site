@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   yukuCoz, bugunTR, gunKilitli, gorevTarihi, kuyrukBirlestir, gunAdi, kuyruktanCikar, yukGecerli, cozmeDestekli, gorevIsaretli, soruSayisiGecerli, gonderilecekAdet,
-  notSifrele, notCoz, notMetniGecerli, yeniNotKimligi,
+  notSifrele, notCoz, notMetniGecerli, yeniNotKimligi, haftaEkle, haftalarimSec,
 } from "../p/cekirdek.js";
 import { bugunTR as sunucuBugunTR } from "../functions/_lib/kurallar.js";
 
@@ -255,4 +255,32 @@ test("eskiNotlariAyikla: 70 günden eski ve bozuk anahtarlı notlar atılır, de
   });
   assert.equal(eskiNotlariAyikla({ [K + "|2026-12-01"]: [] }, "2026-12-02"), null);
   assert.equal(eskiNotlariAyikla({}, "2026-12-02"), null);
+});
+
+// Haftalarım: liste öğrenciye göre (aynı telefonda birden çok öğrencinin bağlantısı açılabilir)
+const KA = "A".repeat(22), KB = "B".repeat(22);
+test("haftaEkle: farklı öğrencilerin aynı tarihli haftaları birbirinin yerine geçmez", () => {
+  let l = haftaEkle([], "y1", "2026-11-30", KA, "t1");
+  l = haftaEkle(l, "y2", "2026-11-30", KB, "t2");
+  assert.deepEqual(l.map((x) => x.yuk), ["y2", "y1"]);
+  l = haftaEkle(l, "y3", "2026-11-30", KA, "t3");            // aynı öğrenci + aynı hafta: yenisi eskinin yerine
+  assert.deepEqual(l.map((x) => x.yuk), ["y3", "y2"]);
+  l = haftaEkle(l, "y2", "2026-11-30", KB, "t4");            // aynı bağlantı yeniden: başa gelir, kod eklenir
+  assert.deepEqual(l.map((x) => [x.yuk, x.k]), [["y2", KB], ["y3", KA]]);
+  assert.equal(haftaEkle(l, "y9", "2026-12-07", KA, "t", 2).length, 2);
+});
+
+test("haftaEkle: kodsuz eski kayıt aynı bağlantı açılınca kod alır, başka kayıt silinmez", () => {
+  const eski = [{ yuk: "e1", h: "2026-12-01", eklenme: "t0" }, { yuk: "e2", h: "2026-11-30", eklenme: "t0" }, null];
+  const l = haftaEkle(eski, "e2", "2026-11-30", KA, "t1");
+  assert.deepEqual(l.map((x) => [x.yuk, x.k]), [["e2", KA], ["e1", undefined]]);
+});
+
+test("haftalarimSec: açık haftanın öğrencisininkiler; hafta açık değilse hepsi", () => {
+  const l = [{ yuk: "a1", h: "2026-11-30", k: KA }, { yuk: "b1", h: "2026-12-01", k: KB },
+             { yuk: "e1", h: "2026-12-01" }, { yuk: 5, h: "x" }, null];
+  assert.deepEqual(haftalarimSec(l, KA).map((x) => x.yuk), ["a1"]);
+  assert.deepEqual(haftalarimSec(l, KB).map((x) => x.yuk), ["b1"]);
+  assert.deepEqual(haftalarimSec(l, null).map((x) => x.yuk), ["a1", "b1", "e1"]);
+  assert.deepEqual(haftalarimSec(undefined, KA), []);
 });

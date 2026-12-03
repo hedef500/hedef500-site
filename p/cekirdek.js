@@ -213,3 +213,19 @@ export function eskiNotlariAyikla(depo, bugun, gun = 70) {
   }
   return degisti ? sonuc : null;
 }
+
+// "Haftalarım" (h500_haftalar: [{yuk, h, k, eklenme}], en yeni başta). Liste telefona değil ÖĞRENCİYE göre: aynı telefonda
+// birden çok öğrencinin bağlantısı açılmış olabilir (kardeş, koçun denemesi). Bir hafta, öğrenci kodu (k) + başlangıç
+// (h) ile tanınır: farklı öğrencilerin aynı tarihte başlayan haftaları birbirinin yerine geçmez. Kodu bilinmeyen eski
+// kayıtlar (k yok) yalnızca aynı bağlantı yeniden açılınca güncellenir.
+export function haftaEkle(liste, yuk, h, k, eklenme, enCok = 26) {
+  const kalan = (Array.isArray(liste) ? liste : []).filter((x) => x && x.yuk !== yuk && !(k && x.k === k && x.h === h));
+  return [{ yuk, h, k, eklenme }, ...kalan].slice(0, enCok);
+}
+
+// Açık haftanın öğrencisine (k) ait haftalar; hafta açık değilse (k yok) hepsi. Kodu bilinmeyen eski kayıtlar bir
+// öğrencinin haftası açıkken gösterilmez (başka öğrencinin olabilir).
+export function haftalarimSec(liste, k) {
+  const gecerli = (Array.isArray(liste) ? liste : []).filter((x) => x && typeof x.yuk === "string" && typeof x.h === "string");
+  return k ? gecerli.filter((x) => x.k === k) : gecerli;
+}

@@ -1,5 +1,6 @@
 import {
   sayiTemizle, gorevDurumu, yukuCoz, v2Ayir, sifreCoz, hamYukuCoz, programYanitTuru, bugunTR, gunKilitli, gorevTarihi, gunAdi, kuyrukBirlestir, kuyruktanCikar, yukGecerli, cozmeDestekli, gorevIsaretli, soruSayisiGecerli, gonderilecekAdet, notSifrele, notMetniGecerli, yeniNotKimligi, eskiNotlariAyikla,
+  haftaEkle, haftalarimSec,
 } from "./cekirdek.js";
 
 const HAFTA_ANAHTAR = "h500_haftalar";
@@ -58,10 +59,28 @@ let programYok = false;   // kısa QR: sunucuda kayıt yok ya da çözülemedi
 let agBekle = false;      // kısa QR: internet / sunucu sorunu — bağlantı gelince yeniden açılır
 const PROGRAM_ONBELLEK = "hedef500_program";   // i -> şifreli veri (son açılanlar; internetsizken yeniden açmak için)
 
-function haftaKaydet(yuk, h) {
-  const liste = oku(HAFTA_ANAHTAR, []).filter((x) => x && x.yuk !== yuk && x.h !== h);
-  liste.unshift({ yuk, h, eklenme: new Date().toISOString() });
-  yaz(HAFTA_ANAHTAR, liste.slice(0, EN_COK_HAFTA));
+function haftaKaydet(yuk, h, k) {
+  yaz(HAFTA_ANAHTAR, haftaEkle(oku(HAFTA_ANAHTAR, []), yuk, h, k, new Date().toISOString(), EN_COK_HAFTA));
+}
+
+// Öğrenci kodu (k) yazılmadan kaydedilmiş eski "Haftalarım" kayıtları: bağlantı telefonda çözülebiliyorsa (v1 kendi
+// içinde, v2 son açılanlar önbelleğinde) kod eklenir; çözülemeyenler bir öğrencinin haftası açıkken gösterilmez.
+async function kimliksizleriTamamla() {
+  const liste = oku(HAFTA_ANAHTAR, []);
+  if (!Array.isArray(liste) || !liste.some((w) => w && !w.k)) return;
+  const onbellek = oku(PROGRAM_ONBELLEK, {});
+  let degisti = false;
+  for (const w of liste) {
+    if (!w || w.k || typeof w.yuk !== "string") continue;
+    try {
+      const v = v2Ayir(w.yuk);
+      let y = null;
+      if (v) { if (typeof onbellek[v.i] === "string") y = await hamYukuCoz(await sifreCoz(v.a, onbellek[v.i])); }
+      else y = await yukuCoz(w.yuk);
+      if (yukGecerli(y)) { w.k = y.k; degisti = true; }
+    } catch { /* çözülemedi: kodsuz kalır */ }
+  }
+  if (degisti) yaz(HAFTA_ANAHTAR, liste);
 }
 
 function bildir(metin) {
@@ -123,7 +142,7 @@ function ciz() {
       gunler.append(kutu);
     }
   }
-  haftalarimCiz(liste);
+  haftalarimCiz(haftalarimSec(liste, hafta ? hafta.k : null));
   if (notOdak) { // yeniden çizim, yazmakta olan not kutusunun odağını almasın
     const yeni = gunler.querySelector('textarea[data-not="' + notOdak + '"]');
     if (yeni) {
@@ -519,7 +538,7 @@ async function ac() {
       if (!c) throw new Error(tur);
       hafta = await hamYukuCoz(await sifreCoz(v2.a, c));
       if (!yukGecerli(hafta)) { hafta = null; throw new Error("gecersiz"); }
-      haftaKaydet(yuk, hafta.h);
+      haftaKaydet(yuk, hafta.h, hafta.k);
       v2Anahtar = v2.a;
       if (tur === "tamam") {
         const yeni = { ...onbellek, [v2.i]: c };
@@ -534,7 +553,7 @@ async function ac() {
     try {
       hafta = await yukuCoz(yuk);
       if (!yukGecerli(hafta)) { hafta = null; throw new Error("gecersiz"); }
-      haftaKaydet(yuk, hafta.h);
+      haftaKaydet(yuk, hafta.h, hafta.k);
     } catch { hataGoster = true; }
   }
   if (hafta) {
@@ -542,6 +561,7 @@ async function ac() {
     durum = kuyrukBirlestir(new Map(), q.filter((x) => x.k === hafta.k));
     if (q.length) bildir(MSG_OFFLINE);
   }
+  await kimliksizleriTamamla();
   ciz();
   await kuyruguBosalt();
   await notKuyruguBosalt();
