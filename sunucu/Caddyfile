@@ -42,12 +42,13 @@ hedef500.tr {
 		header Cache-Control "public, max-age=0, must-revalidate"
 
 		# Cloudflare Pages ile aynı temiz adresler: /x/index.html → /x/, /gizlilik.html → /gizlilik (308)
-		# Yakalanan yol tek "/" ile başlamalı ve "\" içermemeli: "//kotu.com/index.html" gibi istekler
-		# başka siteye yönlendiremez (açık yönlendirme). Eşleşmeyenler normal yoldan 404 olur.
-		@dizinIndeksi path_regexp di ^(/(?:[^/\\]+/)*)index\.html$
+		# Açık yönlendirmeye karşı: yakalanan yol tek "/" ile başlar ve yalnız güvenli karakterlerden oluşur
+		# (harf, rakam, . _ ~ -). "//kotu.com", "/\kotu.com", sekme/boşluk/denetim karakterli adresler
+		# yönlendirilmez, normal yoldan 404 olur. Sitedeki tüm dosya adları bu kümede.
+		@dizinIndeksi path_regexp di ^(/(?:[A-Za-z0-9._~-]+/)*)index\.html$
 		redir @dizinIndeksi {re.di.1} 308
 		@htmlUzanti {
-			path_regexp hu ^(/[^/\\][^\\]*)\.html$
+			path_regexp hu ^(/[A-Za-z0-9._~-]+(?:/[A-Za-z0-9._~-]+)*)\.html$
 			not path /404.html
 		}
 		redir @htmlUzanti {re.hu.1} 308
