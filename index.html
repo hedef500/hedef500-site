@@ -505,6 +505,10 @@
                value="Yazdığım bilgilerin yalnızca bu talebe yanıt vermek için kullanılmasını kabul ediyorum.">
         <span><a href="/gizlilik" target="_blank" rel="noopener">Aydınlatma Metni</a>'ni okudum; yazdığım bilgilerin yalnızca bu talebe yanıt vermek için kullanılacağını biliyorum.</span>
       </label>
+      <label class="onay alan-genis">
+        <input type="checkbox" id="f-riza" required>
+        <span><a href="/gizlilik#riza" target="_blank" rel="noopener">Açık Rıza Metni</a>'ni okudum; form bilgilerimin bu talebe yanıt verilmesi için Google ve Cloudflare'in yurt dışındaki sunucularına aktarılmasına açık rıza veriyorum.</span>
+      </label>
       <div class="gonder alan-genis">
         <button class="dugme" type="submit">Mesajı gönder</button>
         <p class="form-durum" id="form-durum" role="status" aria-live="polite"></p>
@@ -531,6 +535,10 @@
   var form = document.getElementById("iletisim-formu"), cerceve = document.getElementById("form-cevap"),
       durum = document.getElementById("form-durum"), dugme = form.querySelector("button"), bekliyor = false, zaman;
   form.addEventListener("submit", function () {
+    // Açık rızanın kaydı Google'daki yanıtta da dursun: gönderilen mesaja rıza satırı eklenir, kutudaki metin aynı kalır.
+    var mesaj = document.getElementById("f-mesaj"), asil = mesaj.value;
+    mesaj.value = asil + "\n\n[Açık rıza: yurt dışına aktarım onaylandı · Açık Rıza Metni s1.0 · " + new Date().toISOString() + "]";
+    setTimeout(function () { mesaj.value = asil; }, 0);
     bekliyor = true; dugme.disabled = true; durum.className = "form-durum"; durum.textContent = "Gönderiliyor…";
     zaman = setTimeout(function () {
       if (!bekliyor) return;

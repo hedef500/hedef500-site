@@ -399,3 +399,5 @@ details p { margin: 0 0 1.2rem; color: #33405A; }
   .politika-kunye { grid-template-columns: 1fr; gap: 0.1rem; }
   .politika-kunye dd { margin-bottom: 0.6rem; }
 }
+.politika-riza { margin-top: 1.8rem; background: var(--kagit); border: 1px solid var(--cizgi); border-top: 4px solid var(--turuncu);
+  border-radius: 12px; padding: 0.4rem 1.6rem 1.2rem; scroll-margin-top: 5rem; }
