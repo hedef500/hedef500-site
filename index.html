@@ -507,7 +507,7 @@
       </label>
       <label class="onay alan-genis">
         <input type="checkbox" id="f-riza" required>
-        <span><a href="/gizlilik#riza" target="_blank" rel="noopener">Açık Rıza Metni</a>'ni okudum; form bilgilerimin bu talebe yanıt verilmesi için Google ve Cloudflare'in yurt dışındaki sunucularına aktarılmasına açık rıza veriyorum.</span>
+        <span><a href="/gizlilik#riza" target="_blank" rel="noopener">Açık Rıza Metni</a>'ni okudum; form bilgilerimin bu talebe yanıt verilmesi için Google'ın yurt dışındaki sunucularına aktarılmasına açık rıza veriyorum.</span>
       </label>
       <div class="gonder alan-genis">
         <button class="dugme" type="submit">Mesajı gönder</button>
@@ -537,7 +537,7 @@
   form.addEventListener("submit", function () {
     // Açık rızanın kaydı Google'daki yanıtta da dursun: gönderilen mesaja rıza satırı eklenir, kutudaki metin aynı kalır.
     var mesaj = document.getElementById("f-mesaj"), asil = mesaj.value;
-    mesaj.value = asil + "\n\n[Açık rıza: yurt dışına aktarım onaylandı · Açık Rıza Metni s1.1 · " + new Date().toISOString() + "]";
+    mesaj.value = asil + "\n\n[Açık rıza: yurt dışına aktarım onaylandı · Açık Rıza Metni s1.2 · " + new Date().toISOString() + "]";
     setTimeout(function () { mesaj.value = asil; }, 0);
     bekliyor = true; dugme.disabled = true; durum.className = "form-durum"; durum.textContent = "Gönderiliyor…";
     zaman = setTimeout(function () {

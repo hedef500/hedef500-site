@@ -120,6 +120,14 @@ async function yeniDal(env, now, g) {
     for (const [k, y] of istenen) {
       if (kayit.get(k) === y) yetkili.add(k); else yetkisiz.push(k);
     }
+    // Saklama: koç kaydının zamanı = sahibin son eşitlemesi (günde en çok bir yazma); 60 gün eşitlenmeyen
+    // kayıt eskileriSil ile silinir.
+    if (yetkili.size > 0) {
+      await env.DB
+        .prepare("UPDATE koc SET zaman = ? WHERE kod IN (SELECT value FROM json_each(?)) AND zaman < ?")
+        .bind(zaman, JSON.stringify([...yetkili]), new Date(now.getTime() - 86400 * 1000).toISOString())
+        .run();
+    }
   }
 
   // oku=2 (Hedef500'ün 10 dakikalık yoklaması): yalnız notlar; onaylar yok sayılır, isaret tablosu okunmaz.

@@ -37,7 +37,7 @@
     <div class="kap kap-dar">
       <p class="politika-ust">6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) md. 10</p>
       <h1>Gizlilik Politikası ve KVKK Aydınlatma Metni</h1>
-      <p class="politika-tarih">Sürüm 1.2 · Son güncelleme: 3 Aralık 2026</p>
+      <p class="politika-tarih">Sürüm 1.3 · Son güncelleme: 3 Aralık 2026</p>
     </div>
   </div>
 
@@ -94,7 +94,7 @@
       <p>Kişisel verileriniz; sitedeki iletişim formu, e-posta yazışmaları ve programdaki gönderim pencereleri (Lisans talebi, Sorun Bildir, okunamayan belge bildirimi) aracılığıyla, sizin doldurup göndermenizle <strong>otomatik ya da kısmen otomatik yollarla</strong> toplanır. Aşağıda her kanal için hangi verilerin hangi amaçla işlendiği yazılıdır.</p>
 
       <h3>Siteyi ziyaret ettiğinizde</h3>
-      <p>Site çerez, analiz ya da reklam aracı kullanmaz; adınızı veya hangi sayfaları gezdiğinizi kaydetmeyiz. Siteyi barındıran altyapı (Cloudflare), sayfayı size ulaştırmak ve saldırılara karşı korumak için IP adresi ve tarayıcı bilgisi gibi teknik verileri işleyebilir. Hedef500 bu teknik kayıtları tutmaz.</p>
+      <p>Site çerez, analiz ya da reklam aracı kullanmaz; adınızı veya hangi sayfaları gezdiğinizi kaydetmeyiz. Site, Türkiye'de bulunan bir sunucuda (Natro) barındırılır. Sunucu, sayfayı size ulaştırmak için IP adresi ve tarayıcı bilgisi gibi teknik verileri yalnızca bağlantı süresince işler; ziyaret günlüğü (erişim kaydı) tutulmaz.</p>
 
       <h3>İletişim formu</h3>
       <p><strong>Veriler:</strong> ad soyad, e-posta, mesaj ve konu (zorunlu); kurum, telefon ve öğrenci sayısı (isteğe bağlı).<br>
@@ -124,9 +124,10 @@
       <ul>
         <li>rastgele kod, görev numarası ve günü, yapıldı/onaylandı durumu, çözülen soru sayısı ve işaret zamanı;</li>
         <li>haftalık programın <strong>şifreli</strong> hâli (şifreyi çözecek anahtar yalnızca QR kodunda ya da bağlantıdadır, sunucuda yoktur);</li>
-        <li>öğrenci notunun telefonda <strong>şifrelenmiş</strong> hâli ve notun gönderilme zamanı.</li>
+        <li>öğrenci notunun telefonda <strong>şifrelenmiş</strong> hâli ve notun gönderilme zamanı;</li>
+        <li>rastgele kodun hangi Hedef500 kurulumuna bağlı olduğunu gösteren kayıt (kodun yanında yalnızca programın gizli anahtarından türetilmiş bir özet ve son eşitleme zamanı; başka bir programın o kodun işaretlerini okumasını engeller).</li>
       </ul>
-      <p>Bu kayıtlarda öğrencinin adı, okulu ya da telefonu yoktur; sunucu şifreli içerikleri okuyamaz. Öğrencinin işaretleri ve notları ayrıca kendi telefonunun tarayıcısında saklanır (bkz. 9. bölüm). Öğrencilerin nota kişisel bilgi (ad, telefon, adres) yazmaması önerilir.</p>
+      <p>Bu kayıtlar Türkiye'deki sunucuda tutulur. Kayıtlarda öğrencinin adı, okulu ya da telefonu yoktur; sunucu şifreli içerikleri okuyamaz. Öğrencinin işaretleri ve notları ayrıca kendi telefonunun tarayıcısında saklanır (bkz. 9. bölüm). Öğrencilerin nota kişisel bilgi (ad, telefon, adres) yazmaması önerilir.</p>
     </section>
 
     <section id="hukuki">
@@ -149,23 +150,24 @@
         <thead><tr><th scope="col">Hizmet sağlayıcı</th><th scope="col">Ne için</th><th scope="col">Hangi veriler</th></tr></thead>
         <tbody>
           <tr><th scope="row">Google</th><td>Google Formlar (iletişim, lisans, sorun bildirimi), Gmail (e-posta)</td><td>Form ve e-postada yazdıklarınız</td></tr>
-          <tr><th scope="row">Cloudflare</th><td>Sitenin barındırılması, e-posta yönlendirme, öğrenci işaretleme sunucusu</td><td>Teknik bağlantı bilgileri, yönlendirilen e-postalar, 3. bölümdeki şifreli işaretleme kayıtları</td></tr>
+          <tr><th scope="row">Natro (Türkiye)</th><td>Sitenin ve öğrenci işaretleme sunucusunun barındırılması</td><td>Teknik bağlantı bilgileri, 3. bölümdeki işaretleme kayıtları</td></tr>
+          <tr><th scope="row">Cloudflare</th><td>Alan adı (DNS) hizmeti, e-posta yönlendirme</td><td>Yönlendirilen e-postalar</td></tr>
           <tr><th scope="row">GitHub, jsDelivr</th><td>Program güncellemelerinin indirilmesi</td><td>Yalnızca indirme sırasındaki teknik bağlantı bilgileri</td></tr>
         </tbody>
       </table>
       </div>
-      <p>Bu sağlayıcıların sunucuları Türkiye dışındadır; bu kanallardan ilettiğiniz veriler yurt dışına aktarılmış olur. Aktarımlar yalnızca yukarıdaki amaçlarla ve gereken en az veriyle, KVKK md. 9'a göre şöyle yapılır:</p>
+      <p>Site ve öğrenci işaretleme sunucusu Türkiye'dedir; işaretleme kayıtları yurt dışına aktarılmaz. Google, Cloudflare, GitHub ve jsDelivr'in sunucuları ise Türkiye dışındadır; bu kanallardan ilettiğiniz veriler yurt dışına aktarılmış olur. Aktarımlar yalnızca yukarıdaki amaçlarla ve gereken en az veriyle, KVKK md. 9'a göre şöyle yapılır:</p>
       <ul>
         <li><strong>İletişim formu ve programdaki gönderimler</strong> (Lisans talebi, Sorun Bildir, okunamayan belge bildirimi): her gönderim sizin başlattığınız, tek seferlik (arızi) bir aktarımdır. Gönderimden önce ayrı bir kutuyla açık rızanız alınır (md. 9/6-a; aşağıdaki Açık Rıza Metni).</li>
         <li><strong>E-posta:</strong> <a href="mailto:iletisim@hedef500.tr">iletisim@hedef500.tr</a> adresine yazdığınızda iletiniz, sizin talebiniz üzerine ve talebinize yanıt verilebilmesi (teklif, lisans gibi sözleşme öncesi işlemler ya da sözleşmenin ifası) için zorunlu olarak, tek seferlik bir aktarımla Cloudflare üzerinden Google'a (Gmail) ulaşır (md. 9/6-b).</li>
-        <li><strong>Öğrenci işaretleme sunucusu</strong> (isteğe bağlı özellik): kayıtlar Cloudflare'in Doğu Avrupa bölgesindeki veritabanında tutulur. Kayıtlar yalnızca rastgele bir kodla (takma adla) tutulur; öğrencinin adını, okulunu ya da telefonunu içermez. Haftalık program ve notların içeriği, anahtarı sunucuda bulunmayan bir şifreyle saklanır; sunucu kalıcı ziyaretçi günlüğü tutmaz. Bu özelliği kullanıp kullanmamaya koç ya da okul karar verir; programın Ayarlar penceresinden kapatılabilir.</li>
       </ul>
+      <p><strong>Öğrenci işaretleme sunucusu</strong> (isteğe bağlı özellik) Türkiye'deki sunucuda çalışır. Kayıtlar yalnızca rastgele bir kodla (takma adla) tutulur; öğrencinin adını, okulunu ya da telefonunu içermez. Haftalık program ve notların içeriği, anahtarı sunucuda bulunmayan bir şifreyle saklanır; sunucu ziyaretçi günlüğü tutmaz. Bu özelliği kullanıp kullanmamaya koç ya da okul karar verir; programın Ayarlar penceresinden kapatılabilir.</p>
       <p>Kanuni bir zorunluluk olduğunda, veriler yetkili kamu kurum ve kuruluşlarıyla da paylaşılabilir.</p>
 
       <div id="riza" class="politika-riza">
         <h3>Açık Rıza Metni – yurt dışına aktarım</h3>
         <p>Sitedeki iletişim formunu ya da programdaki Lisans talebi, Sorun Bildir ve okunamayan belge bildirimi pencerelerinden gönderim yapmadan önce bu metni okumanız ve ayrı onay kutusunu işaretlemeniz istenir. Rıza her gönderim için ayrıca verilir.</p>
-        <p><strong>Neye rıza veriyorsunuz:</strong> gönderdiğiniz bilgilerin, yalnızca talebinize yanıt verilmesi amacıyla Google Formlar (ve sitedeki form için Cloudflare) hizmetleri aracılığıyla bu şirketlerin yurt dışındaki sunucularına aktarılmasına ve orada saklanmasına (KVKK md. 9/6-a). Aktarılan bilgiler:</p>
+        <p><strong>Neye rıza veriyorsunuz:</strong> gönderdiğiniz bilgilerin, yalnızca talebinize yanıt verilmesi amacıyla Google Formlar hizmeti aracılığıyla Google'ın yurt dışındaki sunucularına aktarılmasına ve orada saklanmasına (KVKK md. 9/6-a). Aktarılan bilgiler:</p>
         <ul>
           <li><strong>İletişim formu:</strong> ad soyad, e-posta, konu, mesaj; doldurduysanız kurum, telefon ve öğrenci sayısı.</li>
           <li><strong>Lisans talebi:</strong> talep türü, paket, ad soyad, kurum, e-posta, telefon, bilgisayar kodu, öğrenci sayısı, program sürümü, varsa lisans numarası.</li>
@@ -175,7 +177,7 @@
         <p><strong>Muhtemel riskler:</strong> verilerin aktarıldığı ülkelerde Türkiye'deki kişisel veri korumasına denk bir koruma bulunmayabilir; bu ülkelerin kamu makamları kendi hukukları uyarınca verilere erişim isteyebilir; haklarınızı yurt dışındaki hizmet sağlayıcıya karşı kullanmanız daha güç olabilir. Bu riskleri azaltmak için formda yalnızca gereken bilgiler istenir; lütfen özel nitelikli kişisel veri ya da öğrenci bilgisi yazmayın.</p>
         <p><strong>Rıza isteğe bağlıdır:</strong> rıza vermezseniz gönderim yapılmaz; programı indirmeniz ve kullanmanız bundan etkilenmez. Programdaki pencerelerde bilgileri dosya olarak kaydedip kendiniz iletmeyi de seçebilirsiniz. Verdiğiniz rızayı dilediğiniz zaman <a href="mailto:iletisim@hedef500.tr?subject=A%C3%A7%C4%B1k%20R%C4%B1za%20Geri%20Alma">iletisim@hedef500.tr</a> adresine yazarak geri alabilirsiniz; bu durumda form yanıtınız silinir. Geri alma, o zamana kadar yapılmış işlemleri etkilemez.</p>
         <p><strong>Kayıt:</strong> rızanızın verildiğini gösteren kısa bir satır (metin sürümü ve zaman) gönderdiğiniz bilgilere eklenir.</p>
-        <p class="politika-not">Açık Rıza Metni sürüm 1.1 · 3 Aralık 2026</p>
+        <p class="politika-not">Açık Rıza Metni sürüm 1.2 · 3 Aralık 2026 · 1.1'den farkı: site Türkiye'deki sunucuya taşındığı için Cloudflare çıkarıldı; aktarılan bilgiler ve programdaki gönderimler için metin değişmedi.</p>
       </div>
     </section>
 
@@ -191,6 +193,7 @@
           <tr><th scope="row">Sorun ve belge bildirimleri</th><td>Sorun çözüldükten sonra en çok 1 yıl</td></tr>
           <tr><th scope="row">İşaretleme kayıtları ve şifreli haftalık program</th><td>Son değişiklikten 60 gün sonra kendiliğinden silinir</td></tr>
           <tr><th scope="row">Öğrenci notunun şifreli içeriği</th><td>Koçun programına ulaşınca hemen, ulaşmazsa en çok 30 gün sonra silinir; içeriksiz not kaydı 60 günde silinir</td></tr>
+          <tr><th scope="row">Rastgele kodun Hedef500 kurulumuna bağlandığı kayıt</th><td>Koçun programı o kodu 60 gün eşitlemezse kendiliğinden silinir</td></tr>
           <tr><th scope="row">Öğrencinin telefonundaki notlar</th><td>70 günden eski olanlar sayfa açıldığında silinir</td></tr>
         </tbody>
       </table>
@@ -203,7 +206,7 @@
       <ul>
         <li>Öğrenci verileri merkezî bir sunucuda toplanmaz; her koçun verisi kendi bilgisayarındadır.</li>
         <li>Haftalık program ve öğrenci notları telefonda ya da koçun bilgisayarında şifrelenir; sunucu bunları okuyamaz.</li>
-        <li>Site ve sunucu bağlantıları şifrelidir (HTTPS). İşaretleme sunucusu kalıcı ziyaretçi günlüğü tutmaz.</li>
+        <li>Site ve sunucu bağlantıları şifrelidir (HTTPS). Site ve işaretleme sunucusu ziyaretçi günlüğü tutmaz.</li>
         <li>Program güncellemeleri ve lisans listeleri dijital olarak imzalıdır; değiştirilmiş dosya program tarafından kabul edilmez.</li>
         <li>Toplanan veriler amaçla sınırlıdır; gerekmeyen veri istenmez.</li>
       </ul>

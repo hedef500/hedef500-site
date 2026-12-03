@@ -84,6 +84,11 @@ export async function eskileriSil(env, now) {
     .prepare("DELETE FROM notlar WHERE id IN (SELECT id FROM notlar WHERE zaman < ? LIMIT 200)")
     .bind(sinir)
     .run();
+  // Koç kaydı: zaman = sahibin son eşitlemesi (cek.js); 60 gün eşitlenmeyen kayıt silinir.
+  await env.DB
+    .prepare("DELETE FROM koc WHERE rowid IN (SELECT rowid FROM koc WHERE zaman < ? LIMIT 200)")
+    .bind(sinir)
+    .run();
 }
 
 // Beklenmeyen D1/çalışma zamanı hatalarında günlük tutmadan JSON 500 döner.

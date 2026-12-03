@@ -116,3 +116,36 @@ test("yeni biçim: boş kodlar + oku alanı da yeni sayılır", async () => {
   assert.equal(s, 200);
   assert.deepEqual(y, { isaretler: [], notlar: [], yetkisiz: [] });
 });
+
+// Koç kaydı saklama: sahibin eşitlemesi zamanı en çok günde bir yeniler; 60 gün eşitlenmeyen kayıt silinir.
+const anda = (env, iso) => ({ ...env, SIMDI: iso });
+async function kocZamani(env, k) {
+  const s = await env.DB.prepare("SELECT zaman FROM koc WHERE kod = ?").bind(k).first();
+  return s ? s.zaman : null;
+}
+
+test("koç kaydı: sahibin eşitlemesi zamanı günde en çok bir kez yeniler", async () => {
+  const env = ortam();
+  await cek(env, yeni([[K1, T1]]));
+  assert.equal(await kocZamani(env, K1), "2026-11-30T09:00:00.000Z");
+  await cek(anda(env, "2026-11-30T20:00:00Z"), yeni([[K1, T1]])); // aynı gün içinde: yazma yok
+  assert.equal(await kocZamani(env, K1), "2026-11-30T09:00:00.000Z");
+  await cek(anda(env, "2026-12-02T09:00:00Z"), yeni([[K1, T2]])); // yetkisiz istek yenilemez
+  assert.equal(await kocZamani(env, K1), "2026-11-30T09:00:00.000Z");
+  await cek(anda(env, "2026-12-02T09:00:00Z"), yeni([[K1, T1]], { oku: 2 })); // 10 dakikalık yoklama da sayılır
+  assert.equal(await kocZamani(env, K1), "2026-12-02T09:00:00.000Z");
+});
+
+test("koç kaydı: 60 gün eşitlenmezse silinir, sonra kod yeniden sahiplenilebilir", async () => {
+  const env = ortam();
+  await cek(env, yeni([[K1, T1]]));
+  await cek(anda(env, "2026-12-20T09:00:00Z"), yeni([[K2, T2]])); // 20 gün: K1 duruyor
+  assert.ok(await kocZamani(env, K1));
+  await cek(anda(env, "2027-01-28T09:00:00Z"), yeni([[K2, T2]])); // 59 gün: duruyor
+  assert.ok(await kocZamani(env, K1));
+  await cek(anda(env, "2027-01-30T09:00:00Z"), yeni([[K2, T2]])); // 61 gün: silindi
+  assert.equal(await kocZamani(env, K1), null);
+  assert.ok(await kocZamani(env, K2)); // düzenli eşitlenen kalır
+  const [, y] = await cek(anda(env, "2027-01-30T09:00:00Z"), yeni([[K1, T2]]));
+  assert.deepEqual(y.yetkisiz, []);
+});

@@ -169,7 +169,7 @@ test("şema sütunları birebir; IP/user-agent saklanmaz", async () => {
   assert.ok(!tum.includes("GIZLI-UA") && !tum.includes("203.0.113.9"));
 });
 
-test("her uç en çok 5 sorgu (5000 onay, 2000 kod)", async () => {
+test("her uç en çok 6 sorgu (5000 onay, 2000 kod)", async () => {
   const env = ortam();
   const kod = (i) => "K" + String(i).padStart(21, "0");
   const kodlar = Array.from({ length: 2000 }, (_, i) => kod(i));
@@ -177,7 +177,7 @@ test("her uç en çok 5 sorgu (5000 onay, 2000 kod)", async () => {
   env.DB.sorgu = 0;
   const [s, j] = await cek(env, { kodlar, onaylar });
   assert.equal(s, 200);
-  assert.ok(env.DB.sorgu <= 5, "cek sorgu: " + env.DB.sorgu);
+  assert.ok(env.DB.sorgu <= 6, "cek sorgu: " + env.DB.sorgu);
   assert.equal(j.isaretler.length, 0);
   const n = env.DB._db.prepare("SELECT COUNT(*) AS n FROM isaret").get().n;
   assert.equal(Number(n), 5000);
@@ -253,7 +253,7 @@ test("cek: kodlar boşken (yalnız gönderim) okuma sorgusu yapılmaz", async ()
   const [s, j] = await cek(env, { kodlar: [], onaylar: [[K1, 5, "2026-11-30", 1]] });
   assert.equal(s, 200);
   assert.deepEqual(j, { isaretler: [] });
-  assert.equal(env.DB.sorgu, 4, "saklama silmeleri (işaret + not içeriği + not satırı) + onay yazımı");
+  assert.equal(env.DB.sorgu, 5, "saklama silmeleri (işaret + not içeriği + not satırı + koç) + onay yazımı");
   const sat = await env.DB.prepare("SELECT onayli FROM isaret WHERE kod = ? AND gorev = 5").bind(K1).first();
   assert.equal(sat.onayli, 1);
 });
