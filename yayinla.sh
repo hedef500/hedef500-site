@@ -2,7 +2,7 @@
 # hedef500.tr'yi Cloudflare Pages'e yayımlar (statik site + Pages Functions /api + D1 bağlaması).
 # Kullanım: bash yayinla.sh <hazırlık klasörü>
 # Hazırlık: git archive HEAD → statik dosyalar site/'e; functions/ ve wrangler.toml köke.
-# Siteye GİRMEZ: README.md, CNAME, .nojekyll, .gitattributes, functions/, testler/, goc/, sema.sql, wrangler.toml, yayinla.sh
+# Siteye GİRMEZ: README.md, CNAME, .nojekyll, .gitattributes, functions/, testler/, goc/, sema.sql, wrangler.toml, yayinla.sh, yayinla_sunucu.sh, sunucu/
 set -euo pipefail
 DEPO="$(cd "$(dirname "$0")" && pwd)"
 HAZ="${1:?hazırlık klasörü gerekli}"
@@ -12,7 +12,7 @@ cd "$HAZ/kaynak"
 for f in * .[!.]*; do
   [ -e "$f" ] || continue
   case "$f" in
-    README.md|CNAME|.nojekyll|.gitattributes|functions|testler|sema.sql|wrangler.toml|yayinla.sh|goc) ;;
+    README.md|CNAME|.nojekyll|.gitattributes|functions|testler|sema.sql|wrangler.toml|yayinla.sh|yayinla_sunucu.sh|goc|sunucu) ;;
     *) mv "$f" "$HAZ/site/" ;;
   esac
 done

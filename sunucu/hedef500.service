@@ -1,0 +1,48 @@
+# hedef500.tr /api/* (öğrenci işaretleme, kısa QR programı, notlar) — Node, yalnız 127.0.0.1:8787.
+# Veritabanı: /var/lib/hedef500/isaret.db (StateDirectory; yalnız hedef500 kullanıcısı okur/yazar).
+# İstek günlüğü tutulmaz (calistir.mjs hiçbir isteği yazmaz).
+[Unit]
+Description=Hedef500 API (isaretleme)
+After=network.target
+
+[Service]
+Type=simple
+User=hedef500
+Group=hedef500
+Environment=HEDEF500_DB=/var/lib/hedef500/isaret.db
+Environment=HOST=127.0.0.1
+Environment=PORT=8787
+Environment=NODE_ENV=production
+WorkingDirectory=/opt/hedef500/guncel/uygulama
+ExecStart=/usr/local/bin/node --no-warnings /opt/hedef500/guncel/uygulama/sunucu/calistir.mjs
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=10
+
+StateDirectory=hedef500
+StateDirectoryMode=0700
+UMask=0077
+
+# Sertleştirme
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+MemoryMax=350M
+
+[Install]
+WantedBy=multi-user.target

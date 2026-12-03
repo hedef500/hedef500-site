@@ -1,0 +1,15 @@
+# Günlük veritabanı yedeği (hedef500-yedek.timer başlatır): /var/backups/hedef500/isaret-YYYYAAGG-SSDD.db.gz, 14 gün.
+[Unit]
+Description=Hedef500 veritabani yedegi
+
+[Service]
+Type=oneshot
+User=hedef500
+Group=hedef500
+UMask=0077
+ExecStart=/bin/bash /opt/hedef500/guncel/uygulama/sunucu/yedekle.sh
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/hedef500 /var/backups/hedef500

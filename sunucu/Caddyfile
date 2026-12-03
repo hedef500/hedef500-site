@@ -1,0 +1,63 @@
+# hedef500.tr — Türkiye'deki sunucu (Natro VPS). /etc/caddy/Caddyfile olarak kurulur (sunucu/etkinlestir.sh).
+# Statik site: /opt/hedef500/guncel/site  ·  /api/* → Node (sunucu/calistir.mjs, 127.0.0.1:8787)
+# ERİŞİM GÜNLÜĞÜ YOK: hiçbir sitede "log" yönergesi yazılmaz (Caddy o zaman istek günlüğü tutmaz).
+# İstek ayrıntısı (IP, adres, ?k= kodu) içeren hata günlükleri de kapatılır (aşağıdaki "exclude").
+# Sertifika: Let's Encrypt/ZeroSSL, Caddy kendisi alır ve yeniler (80 ve 443 açık olmalı).
+{
+	log default {
+		output stderr
+		format console
+		level INFO
+		exclude http.log.error http.log.access
+	}
+}
+
+(guvenlik) {
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+}
+
+www.hedef500.tr {
+	import guvenlik
+	redir https://hedef500.tr{uri} permanent
+}
+
+hedef500.tr {
+	import guvenlik
+	encode zstd gzip
+
+	handle /api/* {
+		request_body {
+			max_size 700KB
+		}
+		reverse_proxy 127.0.0.1:8787
+	}
+
+	handle {
+		root * /opt/hedef500/guncel/site
+		header Cache-Control "public, max-age=0, must-revalidate"
+
+		# Cloudflare Pages ile aynı temiz adresler: /x/index.html → /x/, /gizlilik.html → /gizlilik (308)
+		@dizinIndeksi path_regexp di ^(.*/)index\.html$
+		redir @dizinIndeksi {re.di.1} 308
+		@htmlUzanti {
+			path_regexp hu ^(.+)\.html$
+			not path /404.html
+		}
+		redir @htmlUzanti {re.hu.1} 308
+
+		try_files {path} {path}.html
+		file_server
+	}
+
+	handle_errors 404 {
+		root * /opt/hedef500/guncel/site
+		rewrite * /404.html
+		header Cache-Control "no-store"
+		file_server
+	}
+}
