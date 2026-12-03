@@ -3,6 +3,7 @@
 // Günlük TUTULMAZ: istek, IP ya da içerik hiçbir yere yazılmaz (gizlilik metni: kalıcı ziyaretçi günlüğü yok).
 import http from "node:http";
 import { pathToFileURL } from "node:url";
+import { realpathSync } from "node:fs";
 import { d1Ac } from "./d1.mjs";
 import * as isaret from "../functions/api/isaret.js";
 import * as not from "../functions/api/not.js";
@@ -68,7 +69,8 @@ export function sunucuOlustur(env) {
   });
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+// Sunucuda /opt/hedef500/guncel bir bağdır; Node ana modülün bağını çözer, argv[1] çözmez → gerçek yollar karşılaştırılır.
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const vt = process.env.HEDEF500_DB || "/var/lib/hedef500/isaret.db";
   const env = { DB: d1Ac(vt, new URL("../sema.sql", import.meta.url)) };
   const sunucu = sunucuOlustur(env);
