@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  yukuCoz, bugunTR, gunKilitli, gorevTarihi, kuyrukBirlestir, gunAdi, kuyruktanCikar, yukGecerli, cozmeDestekli, gorevIsaretli, soruSayisiGecerli, gonderilecekAdet,
+  yukuCoz, bugunTR, gunKilitli, gorevTarihi, kuyrukBirlestir, gunAdi, kuyruktanCikar, yukGecerli, cozmeDestekli, gorevIsaretli, soruSayisiGecerli, gonderilecekAdet, isaretAdediGecerli,
   notSifrele, notCoz, notMetniGecerli, yeniNotKimligi, haftaEkle, haftalarimSec,
 } from "../p/cekirdek.js";
 import { bugunTR as sunucuBugunTR } from "../functions/_lib/kurallar.js";
@@ -152,6 +152,13 @@ test("gonderilecekAdet: yazılmış ama gönderilmemiş sayıyı yakalar", () =>
   assert.equal(gonderilecekAdet("abc", { t: 1, onayli: 0, adet: 30 }), null);
   assert.equal(gonderilecekAdet("1000", { t: 1, onayli: 0, adet: 30 }), null);
   assert.equal(gonderilecekAdet("45", undefined), null);
+  assert.equal(gonderilecekAdet("0", { t: 1, onayli: 0, adet: 30 }), null);  // 3.75: 0 ile işaret gönderilmez
+  assert.equal(gonderilecekAdet("00", { t: 1, onayli: 0, adet: null }), null);
+});
+
+test("isaretAdediGecerli (3.75): 'yaptım' işaretinde çözülen soru 1-999", () => {
+  for (const n of [1, 5, 999]) assert.equal(isaretAdediGecerli(n), true, String(n));
+  for (const n of [0, -1, 1000, 1.5, NaN, null, undefined, "5"]) assert.equal(isaretAdediGecerli(n), false, String(n));
 });
 
 // ---- kısa QR (v2): "#2.<i>.<anahtar>", şifreli veri /api/program'dan gelir

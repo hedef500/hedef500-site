@@ -114,12 +114,17 @@ export function soruSayisiGecerli(metin) {
   return n <= 999 ? n : null;
 }
 
+// 3.75: görev "yaptım" diye işaretlenirken çözülen soru en az 1 olmalı; 0 yazan öğrenci işaretleyemez.
+export function isaretAdediGecerli(n) {
+  return Number.isInteger(n) && n >= 1 && n <= 999;
+}
+
 // İşaretli (onaysız) görevde kutudaki yazı, sunucudaki sayıdan farklı geçerli bir sayıysa gönderilecek sayı; yoksa null.
 // Kutu yeniden çizilip "change" olayı kaybolsa bile yazılan sayı bu denetimle yakalanır (taslak gönderilmeden gösterilmez).
 export function gonderilecekAdet(taslakMetin, d) {
   if (!d || !d.t || d.onayli || typeof taslakMetin !== "string") return null;
   const n = soruSayisiGecerli(taslakMetin);
-  if (n === null) return null;
+  if (n === null || n === 0) return null;          // 0 ile "yaptım" gönderilmez (isaretAdediGecerli)
   return n === (typeof d.adet === "number" ? d.adet : null) ? null : n;
 }
 

@@ -30,6 +30,8 @@ export function isaretGecerli(govde) {
   // a: isteğe bağlı çözülen soru sayısı (tam sayı 0-999); yoksa ya da null ise null.
   // Yalnız işaretliyken (t=1) saklanır; t=0 adedi siler.
   if (a !== undefined && a !== null && !(typeof a === "number" && Number.isInteger(a) && a >= 0 && a <= 999)) return null;
+  // 3.75: "yaptım" işaretinde çözülen soru 0 olamaz (hiç soru çözmeyen görevi tamamlandı sayamaz).
+  if (t === 1 && a === 0) return null;
   return { k, g, d, t, a: t === 1 && typeof a === "number" ? a : null };
 }
 

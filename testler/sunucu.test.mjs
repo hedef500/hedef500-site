@@ -273,12 +273,16 @@ test("adet: t=1 ile a saklanır, GET ve cek 5. öğe olarak döner", async () =>
   assert.equal(c.isaretler[0].length, 5);
 });
 
-test("adet: a'sız işaret adet NULL; 0 geçerli; t=0 adeti siler; sayı değişince güncellenir", async () => {
+test("adet: a'sız işaret adet NULL; 3.75: t=1 ile 0 reddedilir; t=0 adeti siler; sayı değişince güncellenir", async () => {
   const env = ortam();
   await ip(env, { k: K1, g: 11, d: "2026-11-30", t: 1 });
   assert.equal((await adetSatir(env, K1, 11)).adet, null);
-  await ip(env, { k: K1, g: 11, d: "2026-11-30", t: 1, a: 0 });
-  assert.equal((await adetSatir(env, K1, 11)).adet, 0);
+  const [s0, j0] = await ip(env, { k: K1, g: 11, d: "2026-11-30", t: 1, a: 0 });
+  assert.equal(s0, 400, "0 soru ile 'yaptım' kabul edilmez");
+  assert.deepEqual(j0, { hata: "gecersiz" });
+  assert.equal((await adetSatir(env, K1, 11)).adet, null, "önceki kayıt değişmez");
+  await ip(env, { k: K1, g: 11, d: "2026-11-30", t: 1, a: 1 });
+  assert.equal((await adetSatir(env, K1, 11)).adet, 1);
   await ip(env, { k: K1, g: 11, d: "2026-11-30", t: 1, a: 999 });
   assert.equal((await adetSatir(env, K1, 11)).adet, 999);
   await ip(env, { k: K1, g: 11, d: "2026-11-30", t: 1, a: 25 });
@@ -298,6 +302,8 @@ test("adet: geçersiz a (negatif, 1000, kesirli, metin, bool, null olmayan nesne
     assert.equal(s, 400, JSON.stringify(a));
     assert.deepEqual(j, { hata: "gecersiz" });
   }
+  const [sz] = await ip(env, { k: K1, g: 12, d: "2026-11-30", t: 1, a: 0 });
+  assert.equal(sz, 400, "3.75: t=1 iken 0 reddedilir");
   const [s0] = await ip(env, { k: K1, g: 12, d: "2026-11-30", t: 0, a: -5 });
   assert.equal(s0, 400, "t=0 iken de geçersiz a reddedilir");
   assert.equal(await adetSatir(env, K1, 12), null);

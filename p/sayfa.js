@@ -1,5 +1,5 @@
 import {
-  sayiTemizle, gorevDurumu, yukuCoz, v2Ayir, sifreCoz, hamYukuCoz, programYanitTuru, bugunTR, gunKilitli, gorevTarihi, gunAdi, kuyrukBirlestir, kuyruktanCikar, yukGecerli, cozmeDestekli, gorevIsaretli, soruSayisiGecerli, gonderilecekAdet, notSifrele, notMetniGecerli, yeniNotKimligi, eskiNotlariAyikla,
+  sayiTemizle, gorevDurumu, yukuCoz, v2Ayir, sifreCoz, hamYukuCoz, programYanitTuru, bugunTR, gunKilitli, gorevTarihi, gunAdi, kuyrukBirlestir, kuyruktanCikar, yukGecerli, cozmeDestekli, gorevIsaretli, soruSayisiGecerli, isaretAdediGecerli, gonderilecekAdet, notSifrele, notMetniGecerli, yeniNotKimligi, eskiNotlariAyikla,
   haftaEkle, haftalarimSec,
 } from "./cekirdek.js";
 
@@ -13,7 +13,8 @@ const MSG_ONAY = "Koçun onayladı ✓";
 const ROZET_ONAY = "✓ Koçun onayladı";
 const MSG_BEKLIYOR = "⏳ Koç onayı bekleniyor";
 const MSG_KAYIT = "kaydedildi ✓";
-const MSG_SAYI = "0 ile 999 arasında bir sayı yaz.";
+const MSG_SAYI = "1 ile 999 arasında bir sayı yaz.";
+const MSG_SIFIR = "Hiç soru çözmediysen işaretleyemezsin. Çözdüğün soru sayısını yaz.";   // 3.75
 const MSG_NOT_KILIT = "Günü gelince yazabilirsin";
 const MSG_NOT_IPUCU = "Adını, telefonunu yazmana gerek yok; notunu yalnızca koçun okuyabilir. Gönderilen not değiştirilemez.";
 const MSG_NOT_COK = "Bugün çok not gönderildi.";
@@ -448,6 +449,7 @@ async function dokun(g, tarih, kilitli, soru) {
   if (yeni === 1) {
     a = adetOku(g, soru);
     if (a === false) { tepki.set(g, { metin: MSG_SAYI, red: true }); ciz(); return; }
+    if (a !== null && !isaretAdediGecerli(a)) { tepki.set(g, { metin: MSG_SIFIR, red: true }); ciz(); return; }
   }
   await isaretle(g, tarih, yeni, a, onceki);
 }
@@ -458,6 +460,8 @@ async function adetDegisti(g, tarih, soru) {
   if (onceki.onayli || !onceki.t) return;
   const a = adetOku(g, soru);
   if (a === false) { tepki.set(g, { metin: MSG_SAYI, red: true }); ciz(); return; }
+  // 3.75: işaretli görevde 0'a çekilen sayı gönderilmez; kutu kayıtlı sayıya döner
+  if (a !== null && !isaretAdediGecerli(a)) { taslak.delete(g); tepki.set(g, { metin: MSG_SIFIR, red: true }); ciz(); return; }
   if (a === (typeof onceki.adet === "number" ? onceki.adet : null)) return; // sunucudakiyle aynı: gönderilecek yok
   await isaretle(g, tarih, 1, a, onceki);
 }
