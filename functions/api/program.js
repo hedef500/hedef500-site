@@ -2,7 +2,7 @@
 // '#' kısmındadır (tarayıcı bunu sunucuya göndermez); sunucu içeriği okuyamaz, ad / okul / telefon almaz.
 // POST {i, y, c}: i kayıt kimliği, y yazma belgesi (yalnızca SHA-256 özeti saklanır), c şifreli veri (base64url).
 // GET ?i= → {c, zaman}. Kayıtlar son değişiklikten 60 gün sonra silinir.
-import { KOD_DESENI, simdi, yanit, govdeOku, guvenli } from "../_lib/kurallar.js";
+import { KOD_DESENI, dolu, simdi, yanit, govdeOku, guvenli } from "../_lib/kurallar.js";
 
 const SINIR = 26000;
 const VERI_SINIRI = 24000;
@@ -40,6 +40,9 @@ export const onRequestPost = guvenli(async (context) => {
   const g = gecerli(oku.govde);
   if (!g) return yanit({ hata: "gecersiz" }, 400);
   const zaman = now.toISOString();
+  if ((await dolu(env)) && !(await env.DB.prepare("SELECT 1 AS v FROM program WHERE i = ?").bind(g.i).first())) {
+    return yanit({ hata: "dolu" }, 503);
+  }
   // Tek ifade: kayıt yoksa oluşur; varsa yalnızca aynı yazma belgesiyle değişir.
   const sonuc = await env.DB
     .prepare(

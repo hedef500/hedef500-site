@@ -66,6 +66,6 @@ test("istek başına sabit sorgu sayısı", async () => {
   const db = sahteD1(); const env = ortam(db);
   db.sorgu = 0; await yaz(env, { i: I, y: Y, c: "QUJD" }); const a = db.sorgu;
   db.sorgu = 0; await yaz(env, { i: I, y: Y2, c: "QUJD" }); const b = db.sorgu;
-  db.sorgu = 0; await oku(env, I); const c = db.sorgu;
-  assert.ok(a <= 2 && b <= 2 && c <= 2, [a, b, c]);
+  db.sorgu = 0; await oku(env, I); const c = db.sorgu;   // yazmada + veritabanı boyutu (3.78)
+  assert.ok(a <= 3 && b <= 3 && c <= 2, [a, b, c]);
 });

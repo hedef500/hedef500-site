@@ -1,5 +1,5 @@
 import {
-  KOD_DESENI, YETKI_DESENI, tarihGecerli, gorevGecerli, simdi, yanit, govdeOku, eskileriSil, guvenli, yetkiOzeti,
+  KOD_DESENI, YETKI_DESENI, tarihGecerli, gorevGecerli, kararGecerli, dolu, simdi, yanit, govdeOku, eskileriSil, guvenli, yetkiOzeti,
 } from "../_lib/kurallar.js";
 
 const SINIR = 512 * 1024;
@@ -12,7 +12,7 @@ function onaylarGecerli(onaylar) {
     if (!Array.isArray(o) || o.length !== 4) return false;
     const [k, gorev, d, onayli] = o;
     if (typeof k !== "string" || !KOD_DESENI.test(k) || !gorevGecerli(gorev) ||
-        !tarihGecerli(d) || (onayli !== 0 && onayli !== 1)) {
+        !tarihGecerli(d) || !kararGecerli(onayli)) {
       return false;
     }
   }
@@ -46,6 +46,17 @@ export const onRequestPost = guvenli(async (context) => {
   }
   return eskiDal(env, now, g);
 });
+
+// 3.78: veritabanı sınırındayken (dolu) yeni koç kaydı ya da yeni işaret satırı açacak istek 503 alır; program sonra
+// yeniden dener. Yalnız var olan kayıtları okuyan / değiştiren istekler sürer.
+async function yeniSatirGerekir(env, kodlar, onaylar) {
+  const eksik = async (sql, liste) => liste.length > 0 &&
+    (await env.DB.prepare(sql).bind(JSON.stringify(liste)).first()).n > 0;
+  return (await eksik("SELECT COUNT(*) AS n FROM json_each(?) WHERE value NOT IN (SELECT kod FROM koc)", kodlar)) ||
+    (await eksik(
+      "SELECT COUNT(*) AS n FROM json_each(?) j WHERE NOT EXISTS (SELECT 1 FROM isaret i " +
+      "WHERE i.kod = json_extract(j.value, '$[0]') AND i.gorev = json_extract(j.value, '$[1]'))", onaylar));
+}
 
 // koc: true ise koc tablosunda kaydı olan kodlar sorguda süzülür (eski biçim; ek sorgu gerektirmez).
 async function isaretleriOku(env, kodlar, kocSuz) {
@@ -81,6 +92,9 @@ async function onaylariYaz(env, zaman, onaylar, kocSuz) {
 
 // Eski Hedef500 (3.52-3.55): yalnız koc tablosunda kaydı OLMAYAN kodlar bugünkü gibi işlenir.
 async function eskiDal(env, now, g) {
+  if (g.onaylar.length > 0 && (await dolu(env)) && (await yeniSatirGerekir(env, [], g.onaylar))) {
+    return yanit({ hata: "dolu" }, 503);
+  }
   await onaylariYaz(env, now.toISOString(), g.onaylar, true);
   return yanit({ isaretler: await isaretleriOku(env, g.kodlar, true) });
 }
@@ -97,6 +111,10 @@ async function yeniDal(env, now, g) {
       return yanit({ hata: "gecersiz" }, 400);
     }
     if (!istenen.has(k)) istenen.set(k, await yetkiOzeti(t));
+  }
+
+  if ((await dolu(env)) && (await yeniSatirGerekir(env, [...istenen.keys()], g.oku === 2 ? [] : g.onaylar))) {
+    return yanit({ hata: "dolu" }, 503);
   }
 
   const zaman = now.toISOString();

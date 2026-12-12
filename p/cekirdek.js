@@ -69,11 +69,15 @@ export function sayiTemizle(metin) {
   return String(metin ?? "").replace(/[^0-9]/g, "").slice(0, 3);
 }
 
-// Görevin öğrencideki görünümü: "onayli" (koç onayladı / Tamamlandı yaptı), "bekliyor" (öğrenci yaptım dedi, onay
-// bekleniyor), "bos".
+// Görevin öğrencideki görünümü (onayli = koç kararı: 0 yok, 1 onaylı, 2 reddedildi, 3 yapılmadı): "onayli" (koç onayladı /
+// Tamamlandı yaptı), "red" (koç kabul etmedi), "yapilmadi" (koç yapılmadı saydı), "sifir" (öğrenci 0 soru gönderdi, karar
+// bekleniyor), "bekliyor" (öğrenci yaptım dedi, onay bekleniyor), "bos".
 export function gorevDurumu(d) {
-  if (d && d.onayli) return "onayli";
-  if (d && d.t) return "bekliyor";
+  if (!d) return "bos";
+  if (d.onayli === 1) return "onayli";
+  if (d.onayli === 2) return "red";
+  if (d.onayli === 3) return "yapilmadi";
+  if (d.t) return d.adet === 0 ? "sifir" : "bekliyor";
   return "bos";
 }
 
@@ -98,7 +102,7 @@ export function kuyrukBirlestir(sunucu, kuyruk) {
   for (const [g, v] of sunucu) sonuc.set(g, { ...v });
   for (const k of kuyruk) {
     const s = sonuc.get(k.g);
-    if (s && s.onayli) continue;
+    if (s && s.onayli === 1) continue;               // reddedilen / yapılmadı görev yeniden gönderilebilir
     if (s && s.zaman && s.zaman >= k.zaman) continue;
     sonuc.set(k.g, { t: k.t, onayli: 0, zaman: k.zaman, adet: typeof k.a === "number" ? k.a : null });
   }
@@ -114,17 +118,13 @@ export function soruSayisiGecerli(metin) {
   return n <= 999 ? n : null;
 }
 
-// 3.75: görev "yaptım" diye işaretlenirken çözülen soru en az 1 olmalı; 0 yazan öğrenci işaretleyemez.
-export function isaretAdediGecerli(n) {
-  return Number.isInteger(n) && n >= 1 && n <= 999;
-}
-
 // İşaretli (onaysız) görevde kutudaki yazı, sunucudaki sayıdan farklı geçerli bir sayıysa gönderilecek sayı; yoksa null.
 // Kutu yeniden çizilip "change" olayı kaybolsa bile yazılan sayı bu denetimle yakalanır (taslak gönderilmeden gösterilmez).
 export function gonderilecekAdet(taslakMetin, d) {
+  // reddedilen / yapılmadı görev kendiliğinden gönderilmez: öğrenci göreve dokunarak gönderir
   if (!d || !d.t || d.onayli || typeof taslakMetin !== "string") return null;
   const n = soruSayisiGecerli(taslakMetin);
-  if (n === null || n === 0) return null;          // 0 ile "yaptım" gönderilmez (isaretAdediGecerli)
+  if (n === null) return null;
   return n === (typeof d.adet === "number" ? d.adet : null) ? null : n;
 }
 
@@ -152,9 +152,10 @@ export function cozmeDestekli(ortam = globalThis) {
   } catch { return false; }
 }
 
-// Görev işaretli mi görünür: öğrenci yaptım dediyse ya da koç onayladıysa (öğrenci hiç işaretlemese de).
+// Görev işaretli mi görünür: öğrenci yaptım dediyse ya da koç onayladıysa (öğrenci hiç işaretlemese de); koçun
+// reddettiği / yapılmadı saydığı görev işaretsiz görünür.
 export function gorevIsaretli(d) {
-  return !!(d && (d.t || d.onayli));
+  return ["onayli", "bekliyor", "sifir"].includes(gorevDurumu(d));
 }
 
 // ---- Öğrenci notu (v2 bağlantı): koça giden not telefonda şifrelenir, sunucu açık metni görmez. ----

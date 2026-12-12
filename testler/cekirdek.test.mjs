@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  yukuCoz, bugunTR, gunKilitli, gorevTarihi, kuyrukBirlestir, gunAdi, kuyruktanCikar, yukGecerli, cozmeDestekli, gorevIsaretli, soruSayisiGecerli, gonderilecekAdet, isaretAdediGecerli,
+  yukuCoz, bugunTR, gunKilitli, gorevTarihi, kuyrukBirlestir, gunAdi, kuyruktanCikar, yukGecerli, cozmeDestekli, gorevIsaretli, soruSayisiGecerli, gonderilecekAdet,
   notSifrele, notCoz, notMetniGecerli, yeniNotKimligi, haftaEkle, haftalarimSec,
 } from "../p/cekirdek.js";
 import { bugunTR as sunucuBugunTR } from "../functions/_lib/kurallar.js";
@@ -108,7 +108,7 @@ test("öğrenci sayfası: eski tarayıcı iletisi ve gizlilik metni (tasarım 6.
   const html = readFileSync(new URL("../p/index.html", import.meta.url), "utf8");
   assert.match(html, /id="eski"[^>]*hidden>Tarayıcın bu sayfayı açmak için çok eski\. Telefonundaki tarayıcıyı güncelle ya da başka bir tarayıcıyla aç\.</);
   const alt = html.slice(html.indexOf("<footer"), html.indexOf("</footer>"));
-  for (const parca of ["rastgele bir kod", "görevin numarası ve günü", "yapıldı / onaylandı", "çözülen soru sayısı", "işaret zamanı",
+  for (const parca of ["rastgele bir kod", "görevin numarası ve günü", "koçunun kararı (onaylandı, kabul edilmedi, yapılmadı)", "çözülen soru sayısı", "işaret zamanı",
     "son değişiklikten 60 gün sonra", "IP adresi", "kaydedilmez"]) assert.ok(alt.includes(parca), parca);
   assert.ok(!/mesaj/i.test(alt), "mesajdan söz edilmez (Aşama 2)");
   const site = readFileSync(new URL("../index.html", import.meta.url), "utf8");
@@ -152,13 +152,9 @@ test("gonderilecekAdet: yazılmış ama gönderilmemiş sayıyı yakalar", () =>
   assert.equal(gonderilecekAdet("abc", { t: 1, onayli: 0, adet: 30 }), null);
   assert.equal(gonderilecekAdet("1000", { t: 1, onayli: 0, adet: 30 }), null);
   assert.equal(gonderilecekAdet("45", undefined), null);
-  assert.equal(gonderilecekAdet("0", { t: 1, onayli: 0, adet: 30 }), null);  // 3.75: 0 ile işaret gönderilmez
-  assert.equal(gonderilecekAdet("00", { t: 1, onayli: 0, adet: null }), null);
-});
-
-test("isaretAdediGecerli (3.75): 'yaptım' işaretinde çözülen soru 1-999", () => {
-  for (const n of [1, 5, 999]) assert.equal(isaretAdediGecerli(n), true, String(n));
-  for (const n of [0, -1, 1000, 1.5, NaN, null, undefined, "5"]) assert.equal(isaretAdediGecerli(n), false, String(n));
+  assert.equal(gonderilecekAdet("0", { t: 1, onayli: 0, adet: 30 }), 0);     // 3.78: 0 da gönderilir
+  assert.equal(gonderilecekAdet("0", { t: 1, onayli: 0, adet: 0 }), null);
+  assert.equal(gonderilecekAdet("45", { t: 1, onayli: 2, adet: 30 }), null); // reddedilen: yalnız dokununca gider
 });
 
 // ---- kısa QR (v2): "#2.<i>.<anahtar>", şifreli veri /api/program'dan gelir
@@ -208,6 +204,21 @@ test("gorevDurumu: onayli > bekliyor > bos", () => {
   assert.equal(gorevDurumu({ t: 1, onayli: 0 }), "bekliyor");
   assert.equal(gorevDurumu({ t: 0, onayli: 0 }), "bos");
   assert.equal(gorevDurumu(undefined), "bos");
+  // 3.78: koç kararları ve 0 soru
+  assert.equal(gorevDurumu({ t: 1, onayli: 2, adet: 20 }), "red");
+  assert.equal(gorevDurumu({ t: 0, onayli: 2 }), "red");
+  assert.equal(gorevDurumu({ t: 1, onayli: 3, adet: 0 }), "yapilmadi");
+  assert.equal(gorevDurumu({ t: 1, onayli: 0, adet: 0 }), "sifir");
+  assert.equal(gorevDurumu({ t: 1, onayli: 1, adet: 0 }), "onayli");
+  for (const o of [2, 3]) assert.equal(gorevIsaretli({ t: 1, onayli: o }), false);
+  assert.equal(gorevIsaretli({ t: 1, onayli: 0, adet: 0 }), true);
+});
+
+test("kuyrukBirlestir (3.78): internetsizken gönderilen düzeltme reddedilmiş görevin önüne geçer", () => {
+  const s = new Map([[1, { t: 1, onayli: 2, zaman: "2026-11-30T08:00:00.000Z", adet: 5 }]]);
+  const yeni = { k: "x", g: 1, t: 1, a: 20, zaman: "2026-11-30T09:00:00.000Z" };
+  assert.deepEqual(kuyrukBirlestir(s, [yeni]).get(1), { t: 1, onayli: 0, zaman: yeni.zaman, adet: 20 });
+  assert.equal(kuyrukBirlestir(s, [{ ...yeni, zaman: "2026-11-30T07:00:00.000Z" }]).get(1).onayli, 2);
 });
 
 const A64 = (b) => Buffer.from(b).toString("base64url");

@@ -2,7 +2,7 @@
 :root {
   --gece: #0E1E3A; --petrol: #0F7C86; --nane: #5EE6D0; --turuncu: #F39C12;
   --zemin: #F3F6F9; --kagit: #fff; --metin: #1B2433; --soluk: #56637A; --cizgi: #D9E1EA;
-  --yesil: #1E8E5A; --uyari: #FFF4DC;
+  --yesil: #1E8E5A; --kirmizi: #B42318; --uyari: #FFF4DC;
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
@@ -56,6 +56,16 @@ main { max-width: 40rem; margin: 0 auto; padding: .75rem .75rem 1rem; }
 .gorev-kap.onayli { background: #EAF7F0; box-shadow: inset 4px 0 0 var(--yesil); }
 .rozet { display: inline-block; margin-top: .3rem; padding: .15rem .6rem; border-radius: 999px; font-size: .8rem; font-weight: 700; }
 .rozet.onay { background: var(--yesil); color: #fff; }
+/* 3.78: koçun reddettiği görev kırmızı; 0 soru gönderilen ve yapılmadı sayılan görev gri */
+.gorev-kap.red { background: #FDECEA; box-shadow: inset 4px 0 0 var(--kirmizi); }
+.gorev.red .kutu { border-color: var(--kirmizi); color: var(--kirmizi); }
+.gorev.red .kutu::after { content: "✗"; }
+.rozet.red { background: var(--kirmizi); color: #fff; }
+.gorev-kap.yapilmadi, .gorev-kap.sifir { background: #EFF2F5; box-shadow: inset 4px 0 0 #8A96A6; }
+.gorev.yapilmadi .kutu, .gorev[aria-checked="true"].sifir .kutu { background: #fff; border-color: #6B7785; color: #56637A; }
+.gorev.yapilmadi .kutu::after { content: "–"; }
+.gorev[aria-checked="true"].sifir .kutu::after { content: "0"; }
+.rozet.yapilmadi { background: #56637A; color: #fff; }
 .durum.bekliyor { color: #6B7785; }
 /* Koçuma not (yalnız v2 bağlantı) */
 .gun-yok { margin: 0; padding: .55rem .9rem; font-size: .9rem; color: var(--soluk); }

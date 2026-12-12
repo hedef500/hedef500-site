@@ -1,5 +1,5 @@
 import {
-  sayiTemizle, gorevDurumu, yukuCoz, v2Ayir, sifreCoz, hamYukuCoz, programYanitTuru, bugunTR, gunKilitli, gorevTarihi, gunAdi, kuyrukBirlestir, kuyruktanCikar, yukGecerli, cozmeDestekli, gorevIsaretli, soruSayisiGecerli, isaretAdediGecerli, gonderilecekAdet, notSifrele, notMetniGecerli, yeniNotKimligi, eskiNotlariAyikla,
+  sayiTemizle, gorevDurumu, yukuCoz, v2Ayir, sifreCoz, hamYukuCoz, programYanitTuru, bugunTR, gunKilitli, gorevTarihi, gunAdi, kuyrukBirlestir, kuyruktanCikar, yukGecerli, cozmeDestekli, gorevIsaretli, soruSayisiGecerli, gonderilecekAdet, notSifrele, notMetniGecerli, yeniNotKimligi, eskiNotlariAyikla,
   haftaEkle, haftalarimSec,
 } from "./cekirdek.js";
 
@@ -13,8 +13,13 @@ const MSG_ONAY = "Koçun onayladı ✓";
 const ROZET_ONAY = "✓ Koçun onayladı";
 const MSG_BEKLIYOR = "⏳ Koç onayı bekleniyor";
 const MSG_KAYIT = "kaydedildi ✓";
-const MSG_SAYI = "1 ile 999 arasında bir sayı yaz.";
-const MSG_SIFIR = "Hiç soru çözmediysen işaretleyemezsin. Çözdüğün soru sayısını yaz.";   // 3.75
+const MSG_SAYI = "0 ile 999 arasında bir sayı yaz.";
+// 3.78: koçun kararı
+const MSG_SIFIR = "0 soru gönderdin · ⏳ Koçunun kararı bekleniyor";
+const ROZET_RED = "✗ Koçun kabul etmedi";
+const ROZET_YAPILMADI = "Yapılmadı olarak kaydedildi";
+const MSG_YENIDEN = "Düzeltip yeniden göndermek için göreve dokun.";
+const MSG_YENIDEN_SORU = "Çözdüğün soru sayısını yazıp göreve dokunarak yeniden gönderebilirsin.";
 const MSG_NOT_KILIT = "Günü gelince yazabilirsin";
 const MSG_NOT_IPUCU = "Adını, telefonunu yazmana gerek yok; notunu yalnızca koçun okuyabilir. Gönderilen not değiştirilemez.";
 const MSG_NOT_COK = "Bugün çok not gönderildi.";
@@ -166,8 +171,8 @@ function gorevCiz(g, tarih, kilitli) {
   const konu = konuI >= 0 ? hafta.K[konuI] : "";
   const etkinlik = etkI >= 0 ? hafta.E[etkI] : "";
   const gd = gorevDurumu(d);
-  const kap = el("div", "gorev-kap" + (gd === "onayli" ? " onayli" : ""));
-  const b = el("button", "gorev" + (d.onayli ? " onayli" : "") + (kilitli ? " kilitli" : ""));
+  const kap = el("div", "gorev-kap" + (gd === "bos" || gd === "bekliyor" ? "" : " " + gd));
+  const b = el("button", "gorev" + (gd === "bos" || gd === "bekliyor" ? "" : " " + gd) + (kilitli ? " kilitli" : ""));
   b.type = "button";
   b.setAttribute("role", "checkbox");
   b.setAttribute("aria-checked", gorevIsaretli(d) ? "true" : "false"); // koç onayladıysa da işaretli
@@ -186,6 +191,11 @@ function gorevCiz(g, tarih, kilitli) {
   const t = tepki.get(id);
   // 3.54: koçun onayı öğrencinin işaretinden açıkça ayrılır (yeşil rozet + kartın solunda yeşil şerit)
   if (gd === "onayli") m.append(el("span", "rozet onay", ROZET_ONAY));
+  else if (gd === "red" || gd === "yapilmadi") {
+    m.append(el("span", "rozet " + gd, gd === "red" ? ROZET_RED : ROZET_YAPILMADI));
+    m.append(el("span", "durum" + (t && t.red ? " red" : " bekliyor"), t && t.red ? t.metin : soru > 0 ? MSG_YENIDEN_SORU : MSG_YENIDEN));
+  }
+  else if (gd === "sifir" && !(t && t.red)) m.append(el("span", "durum bekliyor", MSG_SIFIR));
   else if (t) m.append(el("span", "durum" + (t.red ? " red" : ""), t.metin));
   else if (gd === "bekliyor") m.append(el("span", "durum bekliyor", MSG_BEKLIYOR));
   b.append(m);
@@ -207,8 +217,8 @@ function adetCiz(id, tarih, kilitli, soru, d) {
   giris.autocomplete = "off";
   giris.dataset.adet = String(id);
   giris.setAttribute("aria-label", "Çözdüğün soru sayısı");
-  giris.value = taslak.has(id) ? taslak.get(id) : typeof d.adet === "number" ? String(d.adet) : d.onayli ? "" : String(soru);
-  giris.disabled = !!d.onayli || kilitli;
+  giris.value = taslak.has(id) ? taslak.get(id) : typeof d.adet === "number" ? String(d.adet) : d.onayli === 1 ? "" : String(soru);
+  giris.disabled = d.onayli === 1 || kilitli;
   giris.addEventListener("input", () => {      // yalnız rakam, en çok 3 hane (yapıştırılan metin de temizlenir)
     const temiz = sayiTemizle(giris.value);
     if (temiz !== giris.value) giris.value = temiz;
@@ -443,13 +453,12 @@ function adetOku(g, soru) {
 async function dokun(g, tarih, kilitli, soru) {
   if (kilitli) { tepki.set(g, { metin: MSG_KILIT, red: true }); ciz(); return; }
   const onceki = durum.get(g) || { t: 0, onayli: 0 };
-  if (onceki.onayli) { ciz(); return; }
-  const yeni = onceki.t ? 0 : 1;
+  if (onceki.onayli === 1) { ciz(); return; }
+  const yeni = gorevIsaretli(onceki) ? 0 : 1;          // reddedilen / yapılmadı görevde dokunmak yeniden gönderir
   let a = null;
   if (yeni === 1) {
     a = adetOku(g, soru);
     if (a === false) { tepki.set(g, { metin: MSG_SAYI, red: true }); ciz(); return; }
-    if (a !== null && !isaretAdediGecerli(a)) { tepki.set(g, { metin: MSG_SIFIR, red: true }); ciz(); return; }
   }
   await isaretle(g, tarih, yeni, a, onceki);
 }
@@ -457,11 +466,9 @@ async function dokun(g, tarih, kilitli, soru) {
 // Sayı kutusu değişti: işaretliyse yeni sayıyı gönderir; işaretli değilse yalnız taslakta kalır.
 async function adetDegisti(g, tarih, soru) {
   const onceki = durum.get(g) || { t: 0, onayli: 0 };
-  if (onceki.onayli || !onceki.t) return;
+  if (onceki.onayli || !onceki.t) return;              // reddedilen görev yalnız dokununca yeniden gider
   const a = adetOku(g, soru);
   if (a === false) { tepki.set(g, { metin: MSG_SAYI, red: true }); ciz(); return; }
-  // 3.75: işaretli görevde 0'a çekilen sayı gönderilmez; kutu kayıtlı sayıya döner
-  if (a !== null && !isaretAdediGecerli(a)) { taslak.delete(g); tepki.set(g, { metin: MSG_SIFIR, red: true }); ciz(); return; }
   if (a === (typeof onceki.adet === "number" ? onceki.adet : null)) return; // sunucudakiyle aynı: gönderilecek yok
   await isaretle(g, tarih, 1, a, onceki);
 }

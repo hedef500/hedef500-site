@@ -1,5 +1,5 @@
 import {
-  KOD_DESENI, notGecerli, bugunTR, simdi, yanit, govdeOku, eskileriSil, guvenli,
+  KOD_DESENI, notGecerli, bugunTR, dolu, simdi, yanit, govdeOku, eskileriSil, guvenli,
 } from "../_lib/kurallar.js";
 
 const SINIR = 8192;
@@ -31,6 +31,7 @@ export const onRequestPost = guvenli(async (context) => {
     .bind(nt.k, baslangic.toISOString(), bitis.toISOString())
     .first();
   if (say.n >= GUNLUK_EN_COK) return yanit({ hata: "cok" }, 429);
+  if (await dolu(env)) return yanit({ hata: "dolu" }, 503);
 
   const zaman = now.toISOString();
   await env.DB

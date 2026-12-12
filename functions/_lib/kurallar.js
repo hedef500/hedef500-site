@@ -6,6 +6,11 @@ const TARIH_DESENI = /^\d{4}-\d{2}-\d{2}$/;
 const TR_KAYMA_MS = 3 * 3600 * 1000; // Türkiye saati sabit UTC+3
 const SAKLAMA_MS = 60 * 86400 * 1000;
 const NOT_ICERIK_MS = 30 * 86400 * 1000;
+// 3.78 kayıt sınırları: öğrenci başına herhangi 7 günde en çok bu kadar YENİ işaret satırı (gerçek en yoğun hafta 53 görev);
+// görev tarihi en çok 90 gün eski; veritabanı bu boyutu geçince yeni kayıt açılmaz (14 günlük yedek diski doldurmasın).
+export const HAFTALIK_EN_COK = 300;
+const EN_ESKI_GUN = 90;
+const EN_COK_BAYT = 500 * 1024 * 1024;
 
 export function bugunTR(now) {
   return new Date(now.getTime() + TR_KAYMA_MS).toISOString().slice(0, 10);
@@ -30,13 +35,44 @@ export function isaretGecerli(govde) {
   // a: isteğe bağlı çözülen soru sayısı (tam sayı 0-999); yoksa ya da null ise null.
   // Yalnız işaretliyken (t=1) saklanır; t=0 adedi siler.
   if (a !== undefined && a !== null && !(typeof a === "number" && Number.isInteger(a) && a >= 0 && a <= 999)) return null;
-  // 3.75: "yaptım" işaretinde çözülen soru 0 olamaz (hiç soru çözmeyen görevi tamamlandı sayamaz).
-  if (t === 1 && a === 0) return null;
+  // 3.78: 0 soru da gönderilir; görev tamamlanmış sayılmaz, kararı koç verir.
   return { k, g, d, t, a: t === 1 && typeof a === "number" ? a : null };
 }
 
 export function ileriGunMu(d, now) {
   return d > bugunTR(now);
+}
+
+export function cokEskiMi(d, now) {
+  return (Date.parse(bugunTR(now) + "T00:00:00Z") - Date.parse(d + "T00:00:00Z")) / 86400000 > EN_ESKI_GUN;
+}
+
+// Koç kararı (isaret.onayli): 0 yok, 1 onaylı, 2 reddedildi, 3 yapılmadı.
+export function kararGecerli(o) {
+  return o === 0 || o === 1 || o === 2 || o === 3;
+}
+
+// Veritabanının kullanılan boyutu sınırı geçti mi (silinen kayıtların boş sayfaları sayılmaz)?
+export async function dolu(env) {
+  const s = await env.DB
+    .prepare(
+      "SELECT ((SELECT page_count FROM pragma_page_count) - (SELECT freelist_count FROM pragma_freelist_count)) * " +
+      "(SELECT page_size FROM pragma_page_size) AS bayt"
+    )
+    .first();
+  return s.bayt > (env.EN_COK_BAYT || EN_COK_BAYT);
+}
+
+// Yeni işaret satırı açılabilir mi? null ya da hata yanıtı. Var olan satırın değişmesi sınıra girmez.
+export async function yeniIsaretDenetle(env, kod, gorev, tarih) {
+  const var_ = await env.DB.prepare("SELECT 1 AS v FROM isaret WHERE kod = ? AND gorev = ?").bind(kod, gorev).first();
+  if (var_) return null;
+  const say = await env.DB
+    .prepare("SELECT COUNT(*) AS n FROM isaret WHERE kod = ? AND tarih BETWEEN date(?, '-3 days') AND date(?, '+3 days')")
+    .bind(kod, tarih, tarih)
+    .first();
+  if (say.n >= HAFTALIK_EN_COK) return yanit({ hata: "cok" }, 429);
+  return (await dolu(env)) ? yanit({ hata: "dolu" }, 503) : null;
 }
 
 // Sabit "şimdi" (SIMDI) yalnızca test ortamında (TEST_MODU === "1") kullanılır; canlıda yok sayılır.

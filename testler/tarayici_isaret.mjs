@@ -1,8 +1,8 @@
 // Öğrenci sayfası (p/) GERÇEK TARAYICIDA uçtan uca sınama (3.75): yerel API (sunucu/calistir.mjs, geçici veritabanı) +
 // durağan dosya sunucusu + görünmez Microsoft Edge (DevTools protokolü). Ağ yok; canlı sunucuya dokunmaz.
 // node --test bunu çalıştırmaz (adı *.test.mjs değil); elle:  node --no-warnings testler/tarayici_isaret.mjs [ekran.png]
-// Sınanan: "Çözdüğün soru" 0 iken görev işaretlenemez (uyarı çıkar, sunucuya bir şey gitmez); boş kutu uyarı verir;
-// 12 ile işaretlenir; işaretli görevde sayı 0'a çekilirse gönderilmez, kutu kayıtlı sayıya döner.
+// Sınanan (3.78): boş kutu uyarı verir; 0 gönderilir ve koç kararı bekler; 12 ile işaretlenir; koç reddedince görev kırmızı
+// görünür, öğrenci sayıyı düzeltip yeniden gönderir; yapılmadı gri görünür; onaylı görev kilitlidir.
 import { spawn } from "node:child_process";
 import http from "node:http";
 import { readFileSync, mkdtempSync, rmSync, existsSync, writeFileSync } from "node:fs";
@@ -21,7 +21,7 @@ const gecici = mkdtempSync(path.join(os.tmpdir(), "h500-tarayici-"));
 const vt = path.join(gecici, "isaret.db");
 const [yuk] = readFileSync(path.join(SITE, "testler", "ornek_baglanti.txt"), "utf8").split("\n").map((x) => x.trim());
 const GOREV = 123, KOD = "tHwhTBk0O7RC7OdU8wEAcA";       // örnek bağlantıda 25 soru hedefli Matematik görevi
-const MSG_SIFIR = "Hiç soru çözmediysen işaretleyemezsin";
+const MSG_SIFIR = "0 soru gönderdin";
 const bekle = (ms) => new Promise((r) => setTimeout(r, ms));
 const surecler = [];
 
@@ -74,11 +74,28 @@ async function js(ifade) {
 }
 function kayit() {
   const d = new DatabaseSync(vt, { readOnly: true });
-  try { return d.prepare("SELECT tamam, adet FROM isaret WHERE kod = ? AND gorev = ?").get(KOD, GOREV) || null; }
+  try { return d.prepare("SELECT tamam, adet, onayli FROM isaret WHERE kod = ? AND gorev = ?").get(KOD, GOREV) || null; }
   catch { return null; } finally { d.close(); }
 }
+// Koçun kararı (program eşitlemesinin yaptığı gibi) yazılır, öğrenci sayfayı yeniden açar.
+async function kararVer(onayli) {
+  const d = new DatabaseSync(vt);
+  d.prepare("UPDATE isaret SET onayli = ? WHERE kod = ? AND gorev = ?").run(onayli, KOD, GOREV);
+  d.close();
+  await cdp("Page.reload"); await bekle(1200);
+}
+async function goruntu(ek) {
+  if (!EKRAN) return;
+  await js(`document.querySelector('input[data-adet="${GOREV}"]').closest('.gorev-kap').scrollIntoView({ block: 'center' })`);
+  await bekle(150);
+  const r = await cdp("Page.captureScreenshot", { format: "png" });
+  const yol = EKRAN.replace(/\.png$/, "_" + ek + ".png");
+  writeFileSync(yol, Buffer.from(r.result.data, "base64"));
+  console.log("  ekran görüntüsü:", yol);
+}
 const durum = () => js(`(() => { const k = document.querySelector('input[data-adet="${GOREV}"]').closest('.gorev-kap');
-  const d = k.querySelector('.durum'); return { yazi: d ? d.textContent : '', kutu: k.querySelector('input').value,
+  const d = k.querySelector('.durum'), z = k.querySelector('.rozet');
+  return { yazi: d ? d.textContent : '', rozet: z ? z.textContent : '', sinif: k.className, kilitli: k.querySelector('input').disabled, kutu: k.querySelector('input').value,
   isaretli: k.querySelector('button.gorev').getAttribute('aria-checked') }; })()`);
 const yaz = (deger, olay) => js(`(() => { const g = document.querySelector('input[data-adet="${GOREV}"]'); g.value = ${JSON.stringify(deger)};
   g.dispatchEvent(new Event('input', { bubbles: true })); ${olay ? `g.dispatchEvent(new Event('${olay}', { bubbles: true }));` : ""} })()`);
@@ -93,33 +110,43 @@ try {
   for (let i = 0; i < 80; i++) { await bekle(100); if (await js(`!!document.querySelector('input[data-adet="${GOREV}"]')`)) break; }
   denetle(await js(`!!document.querySelector('input[data-adet="${GOREV}"]')`), "sayfa açıldı, soru kutusu var", null);
 
-  await yaz("0"); await tikla(); await bekle(600);
-  let d = await durum();
-  denetle(d.yazi.includes(MSG_SIFIR) && d.isaretli === "false", "0 yazınca işaretlenmiyor, uyarı çıkıyor", d);
-  denetle(kayit() === null, "0 ile sunucuya kayıt gitmedi", kayit());
-
   await yaz(""); await tikla(); await bekle(600);
-  d = await durum();
-  denetle(d.yazi.includes("1 ile 999") && d.isaretli === "false", "boş kutu: sayı uyarısı", d);
+  let d = await durum();
+  denetle(d.yazi.includes("0 ile 999") && d.isaretli === "false" && kayit() === null, "boş kutu: sayı uyarısı, kayıt yok", d);
 
-  await yaz("12"); await tikla(); await bekle(900);
+  await yaz("0"); await tikla(); await bekle(900);
   d = await durum();
-  const k1 = kayit();
-  denetle(d.isaretli === "true" && k1 && k1.tamam === 1 && k1.adet === 12, "12 ile işaretlendi ve kaydedildi", { d, k1 });
+  let k = kayit();
+  denetle(d.yazi.includes(MSG_SIFIR) && d.sinif.includes("sifir") && k && k.tamam === 1 && k.adet === 0, "0 gönderildi, karar bekliyor", { d, k });
+  await goruntu("sifir");
 
-  await yaz("0", "change"); await bekle(900);
+  await yaz("12", "change"); await bekle(900);
+  d = await durum(); k = kayit();
+  denetle(d.isaretli === "true" && !d.sinif.includes("sifir") && k.adet === 12, "12'ye düzeltildi", { d, k });
+
+  await kararVer(2);
   d = await durum();
-  const k2 = kayit();
-  denetle(d.yazi.includes(MSG_SIFIR) && d.kutu === "12" && k2 && k2.adet === 12 && k2.tamam === 1,
-    "işaretliyken 0'a çekilince gönderilmedi, kutu 12'ye döndü", { d, k2 });
+  denetle(d.rozet.includes("kabul etmedi") && d.sinif.includes("red") && d.isaretli === "false" && !d.kilitli && d.kutu === "12",
+    "reddedilen görev kırmızı, kutu açık", d);
+  await goruntu("red");
+  await yaz("20", "change"); await bekle(700);
+  denetle(kayit().adet === 12 && kayit().onayli === 2, "reddedilen görevde sayı kendiliğinden gitmez", kayit());
+  await tikla(); await bekle(900);
+  d = await durum(); k = kayit();
+  denetle(d.isaretli === "true" && !d.sinif.includes("red") && k.adet === 20 && k.onayli === 0 && k.tamam === 1, "yeniden gönderildi, karar kalktı", { d, k });
 
-  if (EKRAN) {
-    await yaz("0"); await js(`document.querySelector('input[data-adet="${GOREV}"]').closest('.gorev-kap').scrollIntoView({ block: 'center' })`);
-    await yaz("0", "change"); await bekle(300);
-    const r = await cdp("Page.captureScreenshot", { format: "png" });
-    writeFileSync(EKRAN, Buffer.from(r.result.data, "base64"));
-    console.log("  ekran görüntüsü:", EKRAN);
-  }
+  await kararVer(2); await tikla(); await bekle(900);
+  k = kayit();
+  denetle(k.tamam === 1 && k.onayli === 0 && k.adet === 20, "sayı değişmeden de yeniden gönderilir", k);
+
+  await kararVer(3);
+  d = await durum();
+  denetle(d.rozet.includes("Yapılmadı") && d.sinif.includes("yapilmadi") && !d.kilitli, "yapılmadı gri", d);
+  await goruntu("yapilmadi");
+
+  await kararVer(1); await tikla(); await bekle(600);
+  d = await durum(); k = kayit();
+  denetle(d.rozet.includes("onayladı") && d.kilitli && k.onayli === 1 && k.tamam === 1, "onaylı görev kilitli", { d, k });
 } catch (e) {
   console.error(e); hata++;
 }

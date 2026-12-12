@@ -169,7 +169,7 @@ test("şema sütunları birebir; IP/user-agent saklanmaz", async () => {
   assert.ok(!tum.includes("GIZLI-UA") && !tum.includes("203.0.113.9"));
 });
 
-test("her uç en çok 6 sorgu (5000 onay, 2000 kod)", async () => {
+test("her uç sabit sayıda sorgu, en çok 8 (5000 onay, 2000 kod)", async () => {
   const env = ortam();
   const kod = (i) => "K" + String(i).padStart(21, "0");
   const kodlar = Array.from({ length: 2000 }, (_, i) => kod(i));
@@ -177,13 +177,13 @@ test("her uç en çok 6 sorgu (5000 onay, 2000 kod)", async () => {
   env.DB.sorgu = 0;
   const [s, j] = await cek(env, { kodlar, onaylar });
   assert.equal(s, 200);
-  assert.ok(env.DB.sorgu <= 6, "cek sorgu: " + env.DB.sorgu);
+  assert.ok(env.DB.sorgu <= 7, "cek sorgu: " + env.DB.sorgu);
   assert.equal(j.isaretler.length, 0);
   const n = env.DB._db.prepare("SELECT COUNT(*) AS n FROM isaret").get().n;
   assert.equal(Number(n), 5000);
   env.DB.sorgu = 0;
   await ip(env, { k: K1, g: 1, d: "2026-11-30", t: 1 });
-  assert.ok(env.DB.sorgu <= 5, "isaret POST sorgu: " + env.DB.sorgu);
+  assert.ok(env.DB.sorgu <= 8, "isaret POST sorgu: " + env.DB.sorgu);
   env.DB.sorgu = 0;
   await al(env, K1);
   assert.ok(env.DB.sorgu <= 5, "isaret GET sorgu: " + env.DB.sorgu);
@@ -253,7 +253,7 @@ test("cek: kodlar boşken (yalnız gönderim) okuma sorgusu yapılmaz", async ()
   const [s, j] = await cek(env, { kodlar: [], onaylar: [[K1, 5, "2026-11-30", 1]] });
   assert.equal(s, 200);
   assert.deepEqual(j, { isaretler: [] });
-  assert.equal(env.DB.sorgu, 5, "saklama silmeleri (işaret + not içeriği + not satırı + koç) + onay yazımı");
+  assert.equal(env.DB.sorgu, 6, "saklama silmeleri (işaret + not içeriği + not satırı + koç) + boyut + onay yazımı");
   const sat = await env.DB.prepare("SELECT onayli FROM isaret WHERE kod = ? AND gorev = 5").bind(K1).first();
   assert.equal(sat.onayli, 1);
 });
@@ -273,14 +273,13 @@ test("adet: t=1 ile a saklanır, GET ve cek 5. öğe olarak döner", async () =>
   assert.equal(c.isaretler[0].length, 5);
 });
 
-test("adet: a'sız işaret adet NULL; 3.75: t=1 ile 0 reddedilir; t=0 adeti siler; sayı değişince güncellenir", async () => {
+test("adet: a'sız işaret adet NULL; 3.78: t=1 ile 0 saklanır; t=0 adeti siler; sayı değişince güncellenir", async () => {
   const env = ortam();
   await ip(env, { k: K1, g: 11, d: "2026-11-30", t: 1 });
   assert.equal((await adetSatir(env, K1, 11)).adet, null);
-  const [s0, j0] = await ip(env, { k: K1, g: 11, d: "2026-11-30", t: 1, a: 0 });
-  assert.equal(s0, 400, "0 soru ile 'yaptım' kabul edilmez");
-  assert.deepEqual(j0, { hata: "gecersiz" });
-  assert.equal((await adetSatir(env, K1, 11)).adet, null, "önceki kayıt değişmez");
+  const [s0] = await ip(env, { k: K1, g: 11, d: "2026-11-30", t: 1, a: 0 });
+  assert.equal(s0, 200);
+  assert.deepEqual(await adetSatir(env, K1, 11), { adet: 0, tamam: 1 }, "0 soru NULL'dan ayrı saklanır");
   await ip(env, { k: K1, g: 11, d: "2026-11-30", t: 1, a: 1 });
   assert.equal((await adetSatir(env, K1, 11)).adet, 1);
   await ip(env, { k: K1, g: 11, d: "2026-11-30", t: 1, a: 999 });
@@ -302,8 +301,6 @@ test("adet: geçersiz a (negatif, 1000, kesirli, metin, bool, null olmayan nesne
     assert.equal(s, 400, JSON.stringify(a));
     assert.deepEqual(j, { hata: "gecersiz" });
   }
-  const [sz] = await ip(env, { k: K1, g: 12, d: "2026-11-30", t: 1, a: 0 });
-  assert.equal(sz, 400, "3.75: t=1 iken 0 reddedilir");
   const [s0] = await ip(env, { k: K1, g: 12, d: "2026-11-30", t: 0, a: -5 });
   assert.equal(s0, 400, "t=0 iken de geçersiz a reddedilir");
   assert.equal(await adetSatir(env, K1, 12), null);
