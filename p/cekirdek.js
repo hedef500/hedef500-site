@@ -252,3 +252,40 @@ export function haftalarimSec(liste, k) {
   const gecerli = (Array.isArray(liste) ? liste : []).filter((x) => x && typeof x.yuk === "string" && typeof x.h === "string");
   return k ? gecerli.filter((x) => x.k === k) : gecerli;
 }
+
+// ---- Takma ad (h500_adlar: {öğrenci kodu: ad}): aynı telefonda birden çok öğrencinin programı açılıyorsa hangisinin kimin
+// olduğu görünsün. Yalnız telefonda durur, sunucuya hiç gitmez. "" = kişi "Şimdi değil" dedi, bir daha sorulmaz.
+export const AD_EN_COK = 24;
+
+export function adTemizle(metin) {
+  return Array.from(String(metin ?? "").replace(/\s+/g, " ").trim()).slice(0, AD_EN_COK).join("").trim();
+}
+
+// Bu telefonda son `gun` günde haftası olan öteki öğrencilerin kodları (listedeki sırayla, tekrarsız).
+export function digerKodlar(liste, k, bugun, gun = 60) {
+  const esik = gorevTarihi(bugun, -gun);
+  return [...new Set(haftalarimSec(liste, null).filter((x) => x.k && x.k !== k && x.h >= esik).map((x) => x.k))];
+}
+
+// Haftaları öğrenciye göre ayırır: [{k, haftalar}]; kodu bilinmeyen eski kayıtlar (k: null) en sonda.
+export function haftaGruplari(liste) {
+  const gruplar = new Map();
+  for (const w of liste) {
+    const k = w.k || null;
+    if (!gruplar.has(k)) gruplar.set(k, []);
+    gruplar.get(k).push(w);
+  }
+  return [...gruplar].map(([k, haftalar]) => ({ k, haftalar })).sort((a, b) => (a.k === null) - (b.k === null));
+}
+
+// Listede haftası kalmayan öğrencilerin adlarını atar; değişiklik yoksa null.
+export function adlariAyikla(adlar, liste) {
+  const kodlar = new Set(haftalarimSec(liste, null).map((x) => x.k));
+  const kalan = Object.entries(adlar || {}).filter(([k]) => kodlar.has(k));
+  return kalan.length === Object.keys(adlar || {}).length ? null : Object.fromEntries(kalan);
+}
+
+export function adKullaniliyor(adlar, k, ad) {
+  const kucuk = (x) => String(x).toLocaleLowerCase("tr");
+  return !!ad && Object.entries(adlar || {}).some(([b, x]) => b !== k && x && kucuk(x) === kucuk(ad));
+}

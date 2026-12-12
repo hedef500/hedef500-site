@@ -210,6 +210,78 @@ try {
     const r = await cdp("Page.captureScreenshot", { format: "png" });
     writeFileSync(EKRAN.replace(/\.png$/, "_yenilendi.png"), Buffer.from(r.result.data, "base64"));
   }
+
+  // ---- Takma ad ("Bu program kimin?"): yalnız telefonda birden çok öğrenci varken sorulur, sunucuya gitmez
+  const cek = async (ad) => { if (!EKRAN) return; const r = await cdp("Page.captureScreenshot", { format: "png" });
+    writeFileSync(EKRAN.replace(/\.png$/, "_" + ad + ".png"), Buffer.from(r.result.data, "base64")); };
+  const adGor = () => js(`({ sor: document.getElementById('ad-kart').offsetHeight > 0, satir: document.getElementById('ad-satir').offsetHeight > 0,
+    yazi: document.getElementById('ad-yazi').textContent, hata: document.getElementById('ad-hata').hidden ? '' : document.getElementById('ad-hata').textContent,
+    basliklar: [...document.querySelectorAll('#hafta-listesi h3')].map((x) => x.textContent), adlar: localStorage.getItem('h500_adlar') })`);
+  const adYaz = async (ad) => { await js(`(() => { document.getElementById('ad-giris').value = ${JSON.stringify(ad)}; document.getElementById('ad-kaydet').click(); })()`); await bekle(150); };
+  {  // önceki adım bu öğrencinin kodunu kapattı: sınama veritabanında yeniden açılır
+    const v = new DatabaseSync(vt); v.prepare("DELETE FROM iptal").run(); v.close();
+  }
+  const bugun = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
+  const KAPALI = "kkkkkkkkkkkkkkkkkkkkkk";
+  const ac = async (l, adlar = {}) => { await js("location.hash = '#'"); await bekle(300); await haftaYaz(l);
+    await js(`localStorage.setItem('h500_adlar', ${JSON.stringify(JSON.stringify(adlar))})`); await git("#" + yuk); };
+  await ac([]);
+  let ad = await adGor();
+  denetle(!ad.sor && !ad.satir, "tek öğrencili telefonda ad sorulmaz", ad);
+  // İlk öğrenci tek başınayken ad sorulmadı; sayfası sekmede açık dururken ikinci öğrenci başka sekmede açılıp adlandırıldı.
+  // İlk öğrencinin sekmesine dönünce ona da sorulur.
+  await haftaYaz([{ yuk: ESKI, h: bugun, k: BASKA }, ...JSON.parse(await js("localStorage.getItem('h500_haftalar')"))]);
+  await js(`localStorage.setItem('h500_adlar', ${JSON.stringify(JSON.stringify({ [BASKA]: "Ayşe" }))})`);
+  await js("document.dispatchEvent(new Event('visibilitychange'))"); await bekle(500);
+  ad = await adGor();
+  denetle(ad.sor, "ikinci öğrenciden sonra ilk öğrencinin açık sayfasına dönünce ona da ad sorulur", ad);
+  await js("document.getElementById('ad-giris').value = 'Al'; document.dispatchEvent(new Event('visibilitychange'))"); await bekle(500);
+  denetle(await js("document.getElementById('ad-giris').value") === "Al", "yazılmakta olan ad sekme değişince silinmez", null);
+  await adYaz("İnek Şaban");
+  await js("document.getElementById('ad-degistir').click()"); await adYaz("Ali");
+  ad = await adGor();
+  denetle(ad.yazi === "Ali" && !ad.adlar.includes("Şaban"), "yazılan ad sonradan değiştirilir", ad);
+  await js("document.getElementById('ad-degistir').click()"); await adYaz("  ");
+  ad = await adGor();
+  denetle(!ad.sor && ad.yazi === "" && ad.satir, "ad boş bırakılınca silinir, 'Ad yaz' düğmesi kalır", ad);
+  denetle(await api("yenile", { k: KAPALI, t: T, programlar: [] }) === 200, "başka bir kod kapatıldı", null);
+  await ac([{ yuk: ESKI, h: bugun, k: KAPALI }]);
+  ad = await adGor(); l = await liste();
+  denetle(!ad.sor && !ad.satir && l.kodlar.length === 1, "eski kodu yenilenmiş tek öğrenciye ad sorulmaz, eski kayıt temizlenir", { ad, l });
+  await ac([{ yuk: ESKI, h: bugun, k: BASKA }]);
+  ad = await adGor();
+  denetle(ad.sor, "ikinci öğrenci varken 'Bu program kimin?' sorulur", ad);
+  await cek("ad_sor");
+  await adYaz("  Ali  ");
+  ad = await adGor();
+  denetle(!ad.sor && ad.satir && ad.yazi === "Ali", "yazılan ad üstte görünür", ad);
+  await cek("ad_gorunur");
+  await cdp("Page.reload"); await bekle(1000);
+  ad = await adGor();
+  denetle(!ad.sor && ad.yazi === "Ali", "ad yeniden açınca durur, bir daha sorulmaz", ad);
+  await js("document.getElementById('ad-degistir').click()");
+  await js(`(() => { const d = JSON.parse(localStorage.getItem('h500_adlar')); d[${JSON.stringify(BASKA)}] = 'Ayşe'; localStorage.setItem('h500_adlar', JSON.stringify(d)); })()`);
+  await adYaz("ayşe");
+  ad = await adGor();
+  denetle(ad.sor && ad.hata.includes("başka"), "başka öğrencinin adı ikinci kez kullanılamaz", ad);
+  await js("document.getElementById('ad-gec').click()");
+  ad = await adGor();
+  denetle(!ad.sor && ad.yazi === "Ali", "vazgeçince eski ad kalır", ad);
+  await git("#");
+  ad = await adGor();
+  denetle(!ad.sor && !ad.satir && ad.basliklar.join() === "Ali,Ayşe", "bağlantısız açılışta haftalar adlara göre ayrılır", ad);
+  await cek("ad_liste");
+  await ac([{ yuk: ESKI, h: bugun, k: BASKA }]);
+  await js("document.getElementById('ad-gec').click()");
+  await cdp("Page.reload"); await bekle(1000);
+  ad = await adGor();
+  denetle(!ad.sor && ad.satir, "'Şimdi değil' denince bir daha sorulmaz, 'Ad yaz' düğmesi kalır", ad);
+  await js("document.getElementById('ad-degistir').click()");
+  await adYaz("<b>x</b>" + "w".repeat(40));
+  ad = await adGor();
+  denetle(ad.yazi.startsWith("<b>x</b>") && ad.yazi.length === 24 && await js("document.documentElement.scrollWidth <= innerWidth"), "uzun / işaretli ad sayfayı bozmaz", ad);
+  await cek("ad_uzun");
+  denetle(!sorgu("SELECT * FROM isaret").some((x) => JSON.stringify(x).includes("Ali")), "ad sunucuda yok", null);
 } catch (e) {
   console.error(e); hata++;
 }

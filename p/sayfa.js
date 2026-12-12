@@ -1,13 +1,16 @@
 import {
   sayiTemizle, gorevDurumu, yukuCoz, v2Ayir, sifreCoz, hamYukuCoz, programYanitTuru, bugunTR, gunKilitli, gorevTarihi, gunAdi, kuyrukBirlestir, kuyruktanCikar, yukGecerli, cozmeDestekli, gorevIsaretli, soruSayisiGecerli, gonderilecekAdet, notSifrele, notMetniGecerli, yeniNotKimligi, eskiNotlariAyikla,
-  haftaEkle, haftalarimSec, cihazOzeti, cihazTuru,
+  haftaEkle, haftalarimSec, cihazOzeti, cihazTuru, adTemizle, digerKodlar, haftaGruplari, adlariAyikla, adKullaniliyor,
 } from "./cekirdek.js";
 
 const HAFTA_ANAHTAR = "h500_haftalar";
 const KUYRUK_ANAHTAR = "h500_kuyruk";
 const NOT_ANAHTAR = "h500_notlar";   // { "<kod>|<tarih>": [{n, metin, zaman, id, h, a?, red?}] }
 const CIHAZ_ANAHTAR = "h500_cihaz";  // bu tarayıcının rastgele kimliği (sunucuya yalnız özeti gider)
+const AD_ANAHTAR = "h500_adlar";      // öğrenci kodu -> takma ad (yalnız bu cihazda; sunucuya gitmez)
 const EN_COK_HAFTA = 26;
+const MSG_AD_VAR = "Bu adı başka bir programa yazmışsın. Farklı bir ad yaz.";
+const ADSIZ = "Adı yazılmamış program";
 const DERS_ADI = { TUR: "Türkçe", MAT: "Matematik", FEN: "Fen Bilimleri", INK: "İnkılap Tarihi", DIN: "Din Kültürü", ING: "İngilizce" };
 const MSG_KILIT = "Günü gelince işaretleyebilirsin";
 const MSG_ONAY = "Koçun onayladı ✓";
@@ -65,22 +68,96 @@ let eskiTarayici = false; // bağlantıyı açmaya gereken DecompressionStream y
 let programYok = false;   // kısa QR: sunucuda kayıt yok ya da çözülemedi
 let yenilendi = false;    // koç bağlantıyı yeniledi: bu QR kapalı (410)
 let agBekle = false;      // kısa QR: internet / sunucu sorunu — bağlantı gelince yeniden açılır
+let adSor = false;        // "Bu program kimin?" kutusu açık
+let cokOgrenci = false;   // bu cihazda bağlantısı geçerli başka bir öğrenci daha var
 const PROGRAM_ONBELLEK = "hedef500_program";   // i -> şifreli veri (son açılanlar; internetsizken yeniden açmak için)
 
 function haftaKaydet(yuk, h, k) {
   yaz(HAFTA_ANAHTAR, haftaEkle(oku(HAFTA_ANAHTAR, []), yuk, h, k, new Date().toISOString(), EN_COK_HAFTA));
 }
 
+// Bağlantısı kapanan öğrencinin bu cihazdaki izleri: "Haftalarım" kayıtları, program kopyaları ve takma adı.
+function haftalariSil(uyar, ekKayitlar = []) {
+  const liste = oku(HAFTA_ANAHTAR, []).filter(Boolean), kalan = liste.filter((w) => !uyar(w));
+  yaz(HAFTA_ANAHTAR, kalan);
+  const onbellek = okuNesne(PROGRAM_ONBELLEK);
+  const silinen = ekKayitlar.concat(liste.filter(uyar).map((w) => (v2Ayir(w.yuk) || {}).i)).filter((i) => i in onbellek);
+  if (silinen.length) {
+    for (const i of silinen) delete onbellek[i];
+    yaz(PROGRAM_ONBELLEK, onbellek);
+  }
+  const adlar = adlariAyikla(okuNesne(AD_ANAHTAR), kalan);
+  if (adlar) yaz(AD_ANAHTAR, adlar);
+}
+
+// Bu cihazda başka bir öğrencinin programı da açılıyor mu? Yenilenmiş (kapalı) kodlar sayılmaz ve temizlenir: bağlantısı
+// yenilenen tek öğrenci eski ve yeni koduyla iki kişi sanılmasın. Çevrimdışıyken bilinmez, ad sorulmaz.
+async function ogrencileriDenetle() {
+  if (yenilendi) return;
+  const k = hafta ? hafta.k : null, adres = location.hash;
+  const kodlar = digerKodlar(oku(HAFTA_ANAHTAR, []), k, bugunTR(new Date()));
+  if (!k && kodlar.length < 2) return;
+  let canli = false;
+  for (const x of kodlar) {
+    let r;
+    try { r = await fetch("/api/isaret?k=" + encodeURIComponent(x), { cache: "no-store" }); } catch { break; }
+    if (r.status === 410) haftalariSil((w) => w.k === x);
+    else if (r.ok) { canli = true; if (k) break; }       // açık hafta varken bir canlı öğrenci yeter
+  }
+  if (location.hash !== adres || (hafta ? hafta.k : null) !== k) return;   // bu arada başka bağlantı açıldı
+  if (k) {
+    cokOgrenci = canli;
+    if (canli && okuNesne(AD_ANAHTAR)[k] === undefined) adSor = true;
+  }
+  ciz();
+}
+
+function adCiz() {
+  const ad = hafta ? okuNesne(AD_ANAHTAR)[hafta.k] : undefined;
+  $("ad-kart").hidden = !hafta || !adSor;
+  $("ad-satir").hidden = !hafta || adSor || !(ad || cokOgrenci);
+  $("ad-yazi").textContent = ad || "";
+  $("ad-degistir").textContent = ad ? "Değiştir" : "Ad yaz";
+}
+
+function adKaydet(ad) {
+  const adlar = okuNesne(AD_ANAHTAR), k = hafta.k;
+  if (adKullaniliyor(adlar, k, ad)) {
+    $("ad-hata").textContent = MSG_AD_VAR;
+    $("ad-hata").hidden = false;
+    return;
+  }
+  adlar[k] = ad;
+  yaz(AD_ANAHTAR, adlar);
+  adKapat();
+}
+
+function adKapat() {
+  adSor = false;
+  $("ad-giris").value = "";
+  $("ad-hata").hidden = true;
+  ciz();
+}
+
+$("ad-kart").addEventListener("submit", (o) => { o.preventDefault(); if (hafta) adKaydet(adTemizle($("ad-giris").value)); });
+$("ad-gec").addEventListener("click", () => {
+  if (hafta && okuNesne(AD_ANAHTAR)[hafta.k] === undefined) adKaydet("");   // bir daha sorulmaz; "Ad yaz" düğmesi kalır
+  else adKapat();
+});
+$("ad-degistir").addEventListener("click", () => {
+  if (!hafta) return;
+  adSor = true;
+  $("ad-giris").value = okuNesne(AD_ANAHTAR)[hafta.k] || "";
+  ciz();
+  $("ad-giris").focus();
+});
+
 // Koç bağlantıyı yeniledi: açık hafta kapanır, telefondaki kopyası ve bu öğrenci koduna ait "Haftalarım" kayıtları silinir.
 function yenilendiGoster() {
   const yuk = baglantiYuku(), v2 = v2Ayir(yuk), liste = oku(HAFTA_ANAHTAR, []);
   const kayit = liste.find((w) => w && w.yuk === yuk);          // kapalı bağlantı açılırken hafta çözülmez: kod listeden
   const k = hafta ? hafta.k : (kayit && kayit.k) || null;
-  yaz(HAFTA_ANAHTAR, liste.filter((w) => w && w.yuk !== yuk && !(k && w.k === k)));
-  if (v2) {
-    const onbellek = okuNesne(PROGRAM_ONBELLEK);
-    if (v2.i in onbellek) { delete onbellek[v2.i]; yaz(PROGRAM_ONBELLEK, onbellek); }
-  }
+  haftalariSil((w) => w.yuk === yuk || (k && w.k === k), v2 ? [v2.i] : []);
   hafta = null; v2Anahtar = null; hataGoster = true; yenilendi = true;
   bildir("");
   ciz();
@@ -178,8 +255,11 @@ function ciz() {
       gunler.append(kutu);
     }
   }
-  // Kapalı bağlantıda liste çizilmez: kalan haftalar bu telefonda açılmış başka bir öğrencinindir.
-  haftalarimCiz(yenilendi ? [] : haftalarimSec(liste, hafta ? hafta.k : null));
+  adCiz();
+  // Kapalı bağlantıda liste çizilmez: kalan haftalar bu telefonda açılmış başka bir öğrencinindir. Program yüklenemediyse
+  // (internet yok / süresi dolmuş) öğrenci, bağlantının listedeki kaydından bilinir.
+  const acik = hafta || liste.find((w) => w && w.yuk === baglantiYuku());
+  haftalarimCiz(yenilendi ? [] : haftalarimSec(liste, (acik && acik.k) || null));
   if (notOdak) { // yeniden çizim, yazmakta olan not kutusunun odağını almasın
     const yeni = gunler.querySelector('textarea[data-not="' + notOdak + '"]');
     if (yeni) {
@@ -431,16 +511,21 @@ async function notDurumOku() {
 
 function haftalarimCiz(liste) {
   $("haftalarim").hidden = !liste.length;
-  const ul = $("hafta-listesi");
-  ul.replaceChildren();
-  for (const w of liste) {
-    const li = document.createElement("li");
-    const b = el("button", "", ggAa(w.h) + " – " + ggAa(gorevTarihi(w.h, 6)) + " haftası");
-    b.type = "button";
-    if (hafta && hafta.h === w.h) b.setAttribute("aria-current", "true");
-    b.addEventListener("click", () => { location.hash = "#" + w.yuk; });
-    li.append(b);
-    ul.append(li);
+  const kap = $("hafta-listesi"), gruplar = haftaGruplari(liste), adlar = okuNesne(AD_ANAHTAR);
+  kap.replaceChildren();
+  for (const { k, haftalar } of gruplar) {
+    if (gruplar.length > 1) kap.append(el("h3", "", adlar[k] || ADSIZ));   // birden çok öğrenci: adlarıyla ayrılır
+    const ul = el("ul");
+    for (const w of haftalar) {
+      const li = document.createElement("li");
+      const b = el("button", "", ggAa(w.h) + " – " + ggAa(gorevTarihi(w.h, 6)) + " haftası");
+      b.type = "button";
+      if (hafta && hafta.h === w.h) b.setAttribute("aria-current", "true");
+      b.addEventListener("click", () => { location.hash = "#" + w.yuk; });
+      li.append(b);
+      ul.append(li);
+    }
+    kap.append(ul);
   }
 }
 
@@ -570,6 +655,7 @@ async function ac() {
   const yuk = baglantiYuku();
   hafta = null; hataGoster = false; eskiTarayici = false; programYok = false; agBekle = false; yenilendi = false; tepki = new Map(); durum = new Map(); taslak = new Map();
   v2Anahtar = null; notTaslak = new Map(); notAcik = new Set(); notMesaj = new Map(); sunucuNot = new Map();
+  adSor = false; cokOgrenci = false; $("ad-giris").value = ""; $("ad-hata").hidden = true;
   const ayiklanmis = eskiNotlariAyikla(okuNesne(NOT_ANAHTAR), bugunTR(new Date()));   // ~70 günden eski notlar silinir
   if (ayiklanmis) yaz(NOT_ANAHTAR, ayiklanmis);
   const v2 = v2Ayir(yuk);
@@ -615,6 +701,7 @@ async function ac() {
   }
   await kimliksizleriTamamla();
   ciz();
+  ogrencileriDenetle();   // beklenmez: görevler hemen kullanılabilsin
   await kuyruguBosalt();
   await notKuyruguBosalt();
 }
@@ -622,5 +709,7 @@ async function ac() {
 window.addEventListener("hashchange", ac);
 window.addEventListener("online", () => { if (agBekle) ac(); else { kuyruguBosalt(); notKuyruguBosalt(); } });
 window.addEventListener("pagehide", taslaklariGonder);
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") taslaklariGonder(); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") taslaklariGonder();
+  else if (hafta) ogrencileriDenetle();    // bu sekme beklerken başka sekmede ikinci öğrenci açılmış olabilir
+});
 ac();

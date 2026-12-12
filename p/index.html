@@ -13,6 +13,7 @@
 <body>
 <header class="ust">
   <h1>Haftalık Çalışma Programım</h1>
+  <p id="ad-satir" class="ad-satir" hidden><span id="ad-yazi"></span><button id="ad-degistir" type="button">Değiştir</button></p>
   <p id="hafta-bilgi" class="alt" hidden></p>
 </header>
 <main>
@@ -23,14 +24,25 @@
   <p id="yenilendi" class="yardim hata" hidden>Bu bağlantı yenilendi, artık kullanılmıyor. Koçundan yeni QR kodu ya da bağlantı iste.</p>
   <p id="ag" class="yardim hata" hidden>İnternete bağlanılamadı. Bağlantı gelince program kendiliğinden açılır.</p>
   <p id="eski" class="yardim hata" hidden>Tarayıcın bu sayfayı açmak için çok eski. Telefonundaki tarayıcıyı güncelle ya da başka bir tarayıcıyla aç.</p>
+  <form id="ad-kart" class="ad-kart" hidden>
+    <label for="ad-giris">Bu program kimin?</label>
+    <p>Bu cihazda birden çok öğrencinin programı açılmış. Karışmaması için bir ad yaz; sayfanın üstünde görünür.</p>
+    <input id="ad-giris" type="text" maxlength="24" autocomplete="off" placeholder="Örneğin: Ali, Küçük kızım">
+    <p id="ad-hata" class="ad-hata" role="alert" hidden></p>
+    <div class="ad-dugmeler">
+      <button id="ad-kaydet" type="submit">Kaydet</button>
+      <button id="ad-gec" type="button">Şimdi değil</button>
+    </div>
+    <p class="ad-ipucu">Bu ad yalnızca bu cihazda kalır; koçuna da sunucuya da gönderilmez.</p>
+  </form>
   <section id="gunler" aria-label="Günlük görevler"></section>
   <section id="haftalarim" class="haftalarim" hidden>
     <h2>Haftalarım</h2>
-    <ul id="hafta-listesi"></ul>
+    <div id="hafta-listesi"></div>
   </section>
 </main>
 <footer class="alt-bilgi">
-  <p>Bu sayfa adını, okulunu ya da telefonunu bilmez. Görevlerin sunucuda yalnızca şifreli olarak durur; şifreyi çözecek anahtar yalnızca QR kodunda/bağlantıdadır, sunucu okuyamaz. Bunun dışında sunucuya yalnızca sana özel rastgele bir kod, görevin numarası ve günü, yapıldı durumu, koçunun kararı (onaylandı, kabul edilmedi, yapılmadı), çözülen soru sayısı, işaret zamanı, bu cihaz için üretilen rastgele bir kod ve cihazın telefon mu bilgisayar mı olduğu gider; koçun bunları kendi bilgisayarında görür (cihazların yalnızca sayısını). Koçuna yazdığın not telefonunda şifrelenip gönderilir; sunucu notun açık metnini hiçbir zaman görmez, not koçunun Hedef500 programına ulaşınca sunucudan silinir. Kayıtlar son değişiklikten 60 gün sonra silinir. IP adresi gibi teknik bilgiler bağlantı sırasında altyapıda kısa süre görülebilir; kaydedilmez. Notuna adını, telefonunu ya da adresini yazma.</p>
+  <p>Bu sayfa adını, okulunu ya da telefonunu bilmez. Görevlerin sunucuda yalnızca şifreli olarak durur; şifreyi çözecek anahtar yalnızca QR kodunda/bağlantıdadır, sunucu okuyamaz. Bunun dışında sunucuya yalnızca sana özel rastgele bir kod, görevin numarası ve günü, yapıldı durumu, koçunun kararı (onaylandı, kabul edilmedi, yapılmadı), çözülen soru sayısı, işaret zamanı, bu cihaz için üretilen rastgele bir kod ve cihazın telefon mu bilgisayar mı olduğu gider; koçun bunları kendi bilgisayarında görür (cihazların yalnızca sayısını). Koçuna yazdığın not telefonunda şifrelenip gönderilir; sunucu notun açık metnini hiçbir zaman görmez, not koçunun Hedef500 programına ulaşınca sunucudan silinir. Kayıtlar son değişiklikten 60 gün sonra silinir. IP adresi gibi teknik bilgiler bağlantı sırasında altyapıda kısa süre görülebilir; kaydedilmez. Notuna adını, telefonunu ya da adresini yazma. Aynı cihazda birden çok öğrencinin programı açılıyorsa yazdığın takma ad yalnızca o cihazda kalır, hiçbir yere gönderilmez.</p>
   <p><a href="/gizlilik" target="_blank" rel="noopener noreferrer">Gizlilik ve KVKK Aydınlatma Metni</a></p>
 </footer>
 <script type="module" src="sayfa.js"></script>

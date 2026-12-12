@@ -46,6 +46,23 @@ main { max-width: 40rem; margin: 0 auto; padding: .75rem .75rem 1rem; }
 .durum { display: block; font-size: .85rem; font-weight: 600; color: var(--yesil); min-height: 0; }
 .durum.red { color: #B4531A; }
 
+/* Takma ad: aynı telefonda birden çok öğrenci */
+.ad-satir { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .75rem; margin: .35rem 0 0; }
+.ad-satir[hidden] { display: none; }   /* display: flex, hidden özelliğini ezmesin */
+.ad-satir span { min-width: 0; overflow-wrap: anywhere; font-size: 1.5rem; font-weight: 700; line-height: 1.25; }
+.ad-satir span:empty { display: none; }
+.ad-satir button { min-height: 2.75rem; padding: .3rem .9rem; font: inherit; font-size: .9rem; color: #fff; background: none; border: 1px solid rgba(255, 255, 255, .5); border-radius: 8px; cursor: pointer; }
+.ad-kart { background: var(--kagit); border: 2px solid var(--petrol); border-radius: 14px; padding: .9rem; margin: 0 0 .9rem; }
+.ad-kart label { font-size: 1.1rem; font-weight: 700; }
+.ad-kart p { margin: .2rem 0 .6rem; font-size: .95rem; }
+.ad-kart input { display: block; width: 100%; min-height: 2.75rem; padding: .4rem .65rem; font: inherit; font-size: 1rem; color: var(--metin); background: #fff; border: 2px solid var(--petrol); border-radius: 8px; }
+.ad-kart .ad-hata { margin: .35rem 0 0; font-weight: 600; color: var(--kirmizi); }
+.ad-dugmeler { display: flex; gap: .6rem; margin: .65rem 0 0; }
+.ad-dugmeler button { min-height: 2.75rem; padding: .4rem 1.2rem; font: inherit; font-weight: 700; border-radius: 8px; cursor: pointer; color: var(--petrol); background: #fff; border: 1px solid var(--petrol); }
+.ad-dugmeler button[type="submit"] { color: #fff; background: var(--petrol); }
+.ad-kart .ad-ipucu { margin: .6rem 0 0; font-size: .82rem; color: var(--soluk); }
+.haftalarim h3 { font-size: 1rem; margin: .9rem 0 .4rem; color: var(--petrol); overflow-wrap: anywhere; }
+
 .haftalarim h2 { font-size: 1.05rem; margin: 1rem 0 .5rem; }
 .haftalarim ul { list-style: none; margin: 0; padding: 0; }
 .haftalarim button { width: 100%; text-align: left; font: inherit; padding: .85rem .9rem; margin: 0 0 .5rem; background: var(--kagit); border: 1px solid var(--cizgi); border-radius: 12px; min-height: 3rem; color: var(--metin); cursor: pointer; }

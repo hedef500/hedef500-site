@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import {
   yukuCoz, bugunTR, gunKilitli, gorevTarihi, kuyrukBirlestir, gunAdi, kuyruktanCikar, yukGecerli, cozmeDestekli, gorevIsaretli, soruSayisiGecerli, gonderilecekAdet,
   notSifrele, notCoz, notMetniGecerli, yeniNotKimligi, haftaEkle, haftalarimSec, cihazOzeti, cihazTuru,
+  adTemizle, digerKodlar, haftaGruplari, adlariAyikla, adKullaniliyor,
 } from "../p/cekirdek.js";
 import { bugunTR as sunucuBugunTR } from "../functions/_lib/kurallar.js";
 
@@ -301,6 +302,44 @@ test("haftalarimSec: açık haftanın öğrencisininkiler; hafta açık değilse
   assert.deepEqual(haftalarimSec(l, KB).map((x) => x.yuk), ["b1"]);
   assert.deepEqual(haftalarimSec(l, null).map((x) => x.yuk), ["a1", "b1", "e1"]);
   assert.deepEqual(haftalarimSec(undefined, KA), []);
+});
+
+// Takma ad: aynı telefonda birden çok öğrenci (ad yalnız telefonda durur)
+test("adTemizle: boşluklar sadeleşir, en çok 24 karakter", () => {
+  assert.equal(adTemizle("  Küçük \n  kızım "), "Küçük kızım");
+  assert.equal(adTemizle("   "), "");
+  assert.equal(adTemizle(null), "");
+  assert.equal(adTemizle("a".repeat(40)).length, 24);
+  assert.equal(adTemizle("a".repeat(23) + "😀😀"), "a".repeat(23) + "😀");   // emoji ortadan bölünmez
+});
+
+test("digerKodlar: son 60 günde haftası olan öteki öğrenciler, tekrarsız; kodsuz kayıt sayılmaz", () => {
+  const KC = "C".repeat(22);
+  const l = [{ yuk: "a", h: "2026-12-07", k: KA }, { yuk: "b", h: "2026-12-07", k: KB }, { yuk: "b2", h: "2026-11-30", k: KB },
+    { yuk: "c", h: "2026-10-01", k: KC }, { yuk: "d", h: "2026-12-07" }, null];
+  assert.deepEqual(digerKodlar(l, KA, "2026-12-12"), [KB]);
+  assert.deepEqual(digerKodlar(l, null, "2026-12-12"), [KA, KB]);
+  assert.deepEqual(digerKodlar([l[0]], KA, "2026-12-12"), []);
+});
+
+test("haftaGruplari: öğrenciye göre ayrılır, kodu bilinmeyenler en sonda", () => {
+  const l = [{ yuk: "x", h: "2026-12-07" }, { yuk: "b", h: "2026-12-07", k: KB }, { yuk: "a", h: "2026-12-07", k: KA },
+    { yuk: "b2", h: "2026-11-30", k: KB }];
+  assert.deepEqual(haftaGruplari(l).map((g) => [g.k, g.haftalar.map((w) => w.yuk)]), [[KB, ["b", "b2"]], [KA, ["a"]], [null, ["x"]]]);
+  assert.deepEqual(haftaGruplari([]), []);
+});
+
+test("adlariAyikla: listede haftası kalmayan öğrencinin adı silinir; değişiklik yoksa null", () => {
+  const l = [{ yuk: "a", h: "2026-12-07", k: KA }];
+  assert.deepEqual(adlariAyikla({ [KA]: "Ali", [KB]: "Ayşe" }, l), { [KA]: "Ali" });
+  assert.equal(adlariAyikla({ [KA]: "" }, l), null);
+});
+
+test("adKullaniliyor: aynı ad başka öğrencide (büyük/küçük harf Türkçe)", () => {
+  const adlar = { [KA]: "IŞIL", [KB]: "" };
+  assert.equal(adKullaniliyor(adlar, KB, "ışıl"), true);
+  assert.equal(adKullaniliyor(adlar, KA, "ışıl"), false);
+  assert.equal(adKullaniliyor(adlar, KA, ""), false);
 });
 
 test("cihazOzeti: aynı cihaz + öğrenci aynı, başka öğrencide farklı; 22 karakter, kimliği içermez", async () => {
