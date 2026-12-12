@@ -5,6 +5,7 @@
 // görünür, öğrenci sayıyı düzeltip yeniden gönderir; yapılmadı gri görünür; onaylı görev kilitlidir.
 // 3.79: gönderen cihaz bir kez sayılır; kısa bağlantı internetsiz son açılan hâliyle açılır; koç bağlantıyı yenileyince açık
 // sayfa da yeniden açılan sayfa da "yenilendi" der, telefondaki kopya silinir.
+// Aynı telefonda iki öğrenci: kapalı bağlantıda hafta listesi çizilmez, geçerli bağlantıda yalnız o öğrencininkiler listelenir.
 import { spawn } from "node:child_process";
 import http from "node:http";
 import { readFileSync, mkdtempSync, rmSync, existsSync, writeFileSync } from "node:fs";
@@ -175,6 +176,17 @@ try {
   g = await gorunen();
   denetle(g.gorev > 0, "internetsiz son açılan hâli açılır", g);
   await cdp("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+  // Aynı telefonda iki öğrenci: geçerli bağlantıda yalnız o öğrencinin haftaları listelenir.
+  const BASKA = "bbbbbbbbbbbbbbbbbbbbbb", ESKI = "2.eeeeeeeeeeeeeeeeeeeeee.eeeeeeeeeeeeeeeeeeeeee";
+  const haftaYaz = (l) => js(`localStorage.setItem('h500_haftalar', ${JSON.stringify(JSON.stringify(l))})`);
+  const liste = () => js(`({ acik: !document.getElementById('haftalarim').hidden, n: document.querySelectorAll('#hafta-listesi li').length,
+    kodlar: JSON.parse(localStorage.getItem('h500_haftalar')).map((w) => w.k) })`);
+  await git("#");
+  await haftaYaz([{ yuk, h: "2026-12-01", k: BASKA }]);
+  await git(bag);
+  g = await gorunen();
+  let l = await liste();
+  denetle(g.gorev > 0 && l.kodlar.length === 2 && l.acik && l.n === 1, "iki öğrencili telefonda yalnız açık öğrencinin haftası listelenir", { g, l });
   const kod2 = await js(`JSON.parse(localStorage.getItem('h500_haftalar')).find((w) => w.yuk.startsWith('2.')).k`);
   denetle(await api("yenile", { k: kod2, t: T, programlar: [[I, Y]] }) === 200, "koç bağlantıyı yeniledi", null);
   await js("document.querySelector('button.gorev:not(.kilitli)').click()"); await bekle(900);
@@ -185,6 +197,15 @@ try {
   const depo = await js(`({ h: localStorage.getItem('h500_haftalar'), p: localStorage.getItem('hedef500_program') })`);
   denetle(g.gorev === 0 && g.yen && !g.hatalar.length, "yeniden açınca: yenilendi", g);
   denetle(!depo.h.includes(I) && !(depo.p || "").includes(I), "telefondaki kopya silindi", depo);
+
+  // ---- Aynı telefonda iki öğrenci (12.12.2026): kapalı bağlantı açılınca başka öğrencinin haftası gösterilmez
+  await haftaYaz([{ yuk: bag.slice(1), h: "2026-12-07", k: kod2 }, { yuk: ESKI, h: "2026-11-30", k: kod2 },
+    { yuk, h: "2026-12-01", k: BASKA }]);
+  await cdp("Page.reload"); await bekle(1200);
+  g = await gorunen();
+  l = await liste();
+  denetle(g.yen && !l.acik && l.n === 0, "kapalı bağlantıda hafta listesi görünmez", { g, l });
+  denetle(l.kodlar.length === 1 && l.kodlar[0] === BASKA, "kapatılan öğrencinin bütün haftaları silinir, ötekininki durur", l);
   if (EKRAN) {
     const r = await cdp("Page.captureScreenshot", { format: "png" });
     writeFileSync(EKRAN.replace(/\.png$/, "_yenilendi.png"), Buffer.from(r.result.data, "base64"));

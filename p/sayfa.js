@@ -73,8 +73,10 @@ function haftaKaydet(yuk, h, k) {
 
 // Koç bağlantıyı yeniledi: açık hafta kapanır, telefondaki kopyası ve bu öğrenci koduna ait "Haftalarım" kayıtları silinir.
 function yenilendiGoster() {
-  const yuk = baglantiYuku(), v2 = v2Ayir(yuk), k = hafta ? hafta.k : null;
-  yaz(HAFTA_ANAHTAR, oku(HAFTA_ANAHTAR, []).filter((w) => w && w.yuk !== yuk && !(k && w.k === k)));
+  const yuk = baglantiYuku(), v2 = v2Ayir(yuk), liste = oku(HAFTA_ANAHTAR, []);
+  const kayit = liste.find((w) => w && w.yuk === yuk);          // kapalı bağlantı açılırken hafta çözülmez: kod listeden
+  const k = hafta ? hafta.k : (kayit && kayit.k) || null;
+  yaz(HAFTA_ANAHTAR, liste.filter((w) => w && w.yuk !== yuk && !(k && w.k === k)));
   if (v2) {
     const onbellek = okuNesne(PROGRAM_ONBELLEK);
     if (v2.i in onbellek) { delete onbellek[v2.i]; yaz(PROGRAM_ONBELLEK, onbellek); }
@@ -176,7 +178,8 @@ function ciz() {
       gunler.append(kutu);
     }
   }
-  haftalarimCiz(haftalarimSec(liste, hafta ? hafta.k : null));
+  // Kapalı bağlantıda liste çizilmez: kalan haftalar bu telefonda açılmış başka bir öğrencinindir.
+  haftalarimCiz(yenilendi ? [] : haftalarimSec(liste, hafta ? hafta.k : null));
   if (notOdak) { // yeniden çizim, yazmakta olan not kutusunun odağını almasın
     const yeni = gunler.querySelector('textarea[data-not="' + notOdak + '"]');
     if (yeni) {
