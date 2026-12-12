@@ -44,11 +44,14 @@ export function programYanitTuru(durum) {
   return "ag";
 }
 
+async function jsonAc(bayt) {
+  const akis = new Blob([bayt]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+  return JSON.parse(await new Response(akis).text());
+}
+
 // Ham deflate baytları -> JSON (v1 yapısı).
 export async function hamYukuCoz(bayt) {
-  const akis = new Blob([bayt]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
-  const metin = await new Response(akis).text();
-  const d = JSON.parse(metin);
+  const d = await jsonAc(bayt);
   if (!d || d.v !== 1 || !Array.isArray(d.t)) throw new Error("gecersiz yuk");
   let onceki = 0;
   d.t = d.t.map((g) => {
@@ -267,7 +270,7 @@ export function digerKodlar(liste, k, bugun, gun = 60) {
   return [...new Set(haftalarimSec(liste, null).filter((x) => x.k && x.k !== k && x.h >= esik).map((x) => x.k))];
 }
 
-// Haftaları öğrenciye göre ayırır: [{k, haftalar}]; kodu bilinmeyen eski kayıtlar (k: null) en sonda.
+// Haftaları öğrenciye göre ayırır: [{k, haftalar}], haftalar yeniden eskiye; kodu bilinmeyen eski kayıtlar (k: null) en sonda.
 export function haftaGruplari(liste) {
   const gruplar = new Map();
   for (const w of liste) {
@@ -275,7 +278,7 @@ export function haftaGruplari(liste) {
     if (!gruplar.has(k)) gruplar.set(k, []);
     gruplar.get(k).push(w);
   }
-  return [...gruplar].map(([k, haftalar]) => ({ k, haftalar })).sort((a, b) => (a.k === null) - (b.k === null));
+  return [...gruplar].map(([k, haftalar]) => ({ k, haftalar: haftalar.sort((a, b) => b.h.localeCompare(a.h)) })).sort((a, b) => (a.k === null) - (b.k === null));
 }
 
 // Listede haftası kalmayan öğrencilerin adlarını atar; değişiklik yoksa null.
@@ -288,4 +291,34 @@ export function adlariAyikla(adlar, liste) {
 export function adKullaniliyor(adlar, k, ad) {
   const kucuk = (x) => String(x).toLocaleLowerCase("tr");
   return !!ad && Object.entries(adlar || {}).some(([b, x]) => b !== k && x && kucuk(x) === kucuk(ad));
+}
+
+// ---- 3.80: tek QR ile son haftalar. Her haftanın yükünde (L) öğrencinin şifreli hafta listesinin adresi durur; liste
+// /api/program'dan haftalar gibi alınır: {v: 1, k: kod, H: [[hafta, i, anahtar], ...]}. Sunucu içeriği okuyamaz.
+const KIMLIK = /^[A-Za-z0-9_-]{22}$/;
+const kimlikMi = (x) => typeof x === "string" && KIMLIK.test(x);
+
+export function listeAdresi(hafta) {
+  const L = hafta && hafta.L;
+  return Array.isArray(L) && kimlikMi(L[0]) && kimlikMi(L[1]) ? { i: L[0], a: L[1] } : null;
+}
+
+// Listeyi çözer; çözülemezse ya da başka bir öğrencininse null.
+export async function haftaListesiCoz(anahtar, c, k) {
+  try {
+    const d = await jsonAc(await sifreCoz(anahtar, c));
+    return d && d.v === 1 && d.k === k && Array.isArray(d.H) ? d.H : null;
+  } catch { return null; }
+}
+
+// "Haftalarım"a listeden eksik haftaları ekler (yeni dizi; eklenecek yoksa null). Başlamamış hafta eklenmez: koç onu hâlâ
+// hazırlıyor olabilir (kendi QR'ıyla açılırsa görünür). Yer yoksa telefondaki kayıtlar atılmaz.
+export function listeBirlestir(liste, k, H, bugun, eklenme, enCok = 26) {
+  const sonuc = (Array.isArray(liste) ? liste : []).filter(Boolean), once = sonuc.length;
+  for (const s of H) {
+    if (sonuc.length >= enCok) break;
+    if (!Array.isArray(s) || !/^\d{4}-\d\d-\d\d$/.test(s[0]) || !kimlikMi(s[1]) || !kimlikMi(s[2]) || s[0] > bugun) continue;
+    if (!sonuc.some((x) => x.k === k && x.h === s[0])) sonuc.push({ yuk: `2.${s[1]}.${s[2]}`, h: s[0], k, eklenme });
+  }
+  return sonuc.length > once ? sonuc : null;
 }

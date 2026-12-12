@@ -1,6 +1,7 @@
 import {
   sayiTemizle, gorevDurumu, yukuCoz, v2Ayir, sifreCoz, hamYukuCoz, programYanitTuru, bugunTR, gunKilitli, gorevTarihi, gunAdi, kuyrukBirlestir, kuyruktanCikar, yukGecerli, cozmeDestekli, gorevIsaretli, soruSayisiGecerli, gonderilecekAdet, notSifrele, notMetniGecerli, yeniNotKimligi, eskiNotlariAyikla,
   haftaEkle, haftalarimSec, cihazOzeti, cihazTuru, adTemizle, digerKodlar, haftaGruplari, adlariAyikla, adKullaniliyor,
+  listeAdresi, haftaListesiCoz, listeBirlestir,
 } from "./cekirdek.js";
 
 const HAFTA_ANAHTAR = "h500_haftalar";
@@ -110,6 +111,21 @@ async function ogrencileriDenetle() {
     if (canli && okuNesne(AD_ANAHTAR)[k] === undefined) adSor = true;
   }
   ciz();
+}
+
+// Koçun programı öğrencinin son haftalarını şifreli bir listede tutar: hangi QR açılırsa açılsın "Haftalarım"a eklenir.
+// Liste yoksa (tek hafta, eski program) ya da internet yoksa sayfa olduğu gibi çalışır.
+async function haftalariAl() {
+  const l = listeAdresi(hafta), k = hafta ? hafta.k : null;
+  if (!l) return;
+  try {
+    const r = await fetch("/api/program?i=" + l.i, { cache: "no-store" });
+    if (!r.ok) return;
+    const H = await haftaListesiCoz(l.a, (await r.json()).c, k);
+    if (!H || !hafta || hafta.k !== k) return;             // bu arada başka bağlantı açıldı / yenilendi
+    const yeni = listeBirlestir(oku(HAFTA_ANAHTAR, []), k, H, bugunTR(new Date()), new Date().toISOString(), EN_COK_HAFTA);
+    if (yeni && yaz(HAFTA_ANAHTAR, yeni)) ciz();
+  } catch { /* çevrimdışı: telefondaki liste kalır */ }
 }
 
 function adCiz() {
@@ -702,6 +718,7 @@ async function ac() {
   await kimliksizleriTamamla();
   ciz();
   ogrencileriDenetle();   // beklenmez: görevler hemen kullanılabilsin
+  haftalariAl();
   await kuyruguBosalt();
   await notKuyruguBosalt();
 }
@@ -710,6 +727,6 @@ window.addEventListener("hashchange", ac);
 window.addEventListener("online", () => { if (agBekle) ac(); else { kuyruguBosalt(); notKuyruguBosalt(); } });
 window.addEventListener("pagehide", taslaklariGonder);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") taslaklariGonder();
-  else if (hafta) ogrencileriDenetle();    // bu sekme beklerken başka sekmede ikinci öğrenci açılmış olabilir
+  else if (hafta) { ogrencileriDenetle(); haftalariAl(); }   // bu sekme beklerken ikinci öğrenci / yeni hafta gelmiş olabilir
 });
 ac();

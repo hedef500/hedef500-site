@@ -11,6 +11,7 @@ import http from "node:http";
 import { readFileSync, mkdtempSync, rmSync, existsSync, writeFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import path from "node:path";
+import { deflateRawSync } from "node:zlib";
 import os from "node:os";
 import { fileURLToPath } from "node:url";
 
@@ -282,6 +283,42 @@ try {
   denetle(ad.yazi.startsWith("<b>x</b>") && ad.yazi.length === 24 && await js("document.documentElement.scrollWidth <= innerWidth"), "uzun / işaretli ad sayfayı bozmaz", ad);
   await cek("ad_uzun");
   denetle(!sorgu("SELECT * FROM isaret").some((x) => JSON.stringify(x).includes("Ali")), "ad sunucuda yok", null);
+
+  // ---- 3.80: tek QR ile son haftalar. Yenilenen bağlantının yeni QR'ı bir kez açılınca öteki haftalar da listelenir.
+  const OL = JSON.parse(readFileSync(path.join(SITE, "testler", "ornek_liste.json"), "utf8"));
+  const iL = Buffer.alloc(16, 9).toString("base64url"), tarih = (n) => new Date(Date.now() + 3 * 3600e3 + n * 864e5).toISOString().slice(0, 10);
+  const sifrele = async (nesne) => {     // programın biçimi: base64url(nonce + AES-GCM(ham deflate(JSON)))
+    const anahtar = await crypto.subtle.importKey("raw", Buffer.from(OL.anahtar, "base64url"), "AES-GCM", false, ["encrypt"]);
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    return Buffer.concat([iv, Buffer.from(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, anahtar, deflateRawSync(JSON.stringify(nesne))))]).toString("base64url");
+  };
+  const kimlik = (n) => Buffer.alloc(16, n).toString("base64url");
+  const haftaYuku = (n) => ({ v: 1, k: OL.k, a: "x", h: tarih(n), K: ["Üslü"], E: ["Soru çözümü"], t: [[900 + Math.abs(n), 0, 1, 0, "", 0, 0, 20]], L: [iL, OL.anahtar] });
+  for (const [no, n] of [[21, 0], [22, -7], [23, -14], [24, 7]]) await api("program", { i: kimlik(no), y: Y, c: await sifrele(haftaYuku(n)) });
+  const H = [[24, 7], [21, 0], [22, -7], [23, -14]].map(([no, n]) => [tarih(n), kimlik(no), OL.anahtar]);
+  await js("location.hash = '#'"); await bekle(300); await js("localStorage.clear()");
+  await git(`#2.${kimlik(21)}.${OL.anahtar}`);
+  l = await liste();
+  denetle((await gorunen()).gorev === 1 && l.n === 1, "hafta listesi henüz yoksa sayfa yine açılır", l);
+  denetle(await api("program", { i: iL, y: Y, c: await sifrele({ v: 1, k: OL.k, H }) }) === 200, "hafta listesi yüklendi", null);
+  await js("localStorage.clear()"); await cdp("Page.reload"); await bekle(1200);
+  const dugmeler = () => js("[...document.querySelectorAll('#hafta-listesi button')].map((x) => x.textContent.slice(0, 5))");
+  const gg = (n) => tarih(n).slice(8, 10) + "." + tarih(n).slice(5, 7);
+  let dg = await dugmeler();
+  denetle(dg.join() === [gg(0), gg(-7), gg(-14)].join(), "tek QR açılınca son haftalar yeniden eskiye listelenir, başlamamış hafta görünmez", dg);
+  ad = await adGor();
+  denetle(!ad.sor && !ad.satir, "aynı öğrencinin haftaları ikinci öğrenci sayılmaz", ad);
+  await cek("haftalar");
+  await js("document.querySelectorAll('#hafta-listesi button')[1].click()"); await bekle(900);
+  g = await gorunen(); dg = await dugmeler();
+  denetle(g.gorev === 1 && !g.hatalar.length && dg.length === 3 && (await js("document.getElementById('hafta-bilgi').textContent")).startsWith(gg(-7)),
+    "listeden eski hafta açılır", { g, dg });
+  await js("document.querySelector('button.gorev').click()"); await bekle(700);
+  denetle(sorgu(`SELECT * FROM isaret WHERE kod = '${OL.k}' AND gorev = 907`).length === 1, "eski haftadaki işaret doğru göreve gider", null);
+  denetle(await api("yenile", { k: OL.k, t: T, programlar: [iL, kimlik(21), kimlik(22), kimlik(23), kimlik(24)].map((x) => [x, Y]) }) === 200, "bağlantı yenilendi", null);
+  await cdp("Page.reload"); await bekle(1200);
+  g = await gorunen(); l = await liste();
+  denetle(g.yen && l.n === 0 && l.kodlar.length === 0, "yenilenince listeden gelen haftalar da kapanır", { g, l });
 } catch (e) {
   console.error(e); hata++;
 }

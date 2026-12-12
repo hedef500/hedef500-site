@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import {
   yukuCoz, bugunTR, gunKilitli, gorevTarihi, kuyrukBirlestir, gunAdi, kuyruktanCikar, yukGecerli, cozmeDestekli, gorevIsaretli, soruSayisiGecerli, gonderilecekAdet,
   notSifrele, notCoz, notMetniGecerli, yeniNotKimligi, haftaEkle, haftalarimSec, cihazOzeti, cihazTuru,
-  adTemizle, digerKodlar, haftaGruplari, adlariAyikla, adKullaniliyor,
+  adTemizle, digerKodlar, haftaGruplari, adlariAyikla, adKullaniliyor, listeAdresi, haftaListesiCoz, listeBirlestir,
 } from "../p/cekirdek.js";
 import { bugunTR as sunucuBugunTR } from "../functions/_lib/kurallar.js";
 
@@ -340,6 +340,36 @@ test("adKullaniliyor: aynı ad başka öğrencide (büyük/küçük harf Türkç
   assert.equal(adKullaniliyor(adlar, KB, "ışıl"), true);
   assert.equal(adKullaniliyor(adlar, KA, "ışıl"), false);
   assert.equal(adKullaniliyor(adlar, KA, ""), false);
+});
+
+// 3.80: tek QR ile son haftalar — öğrencinin şifreli hafta listesi (örnek, programın kendisiyle üretildi)
+const OL = JSON.parse(readFileSync(new URL("./ornek_liste.json", import.meta.url), "utf8"));
+test("haftaListesiCoz: programın ürettiği liste çözülür; başka öğrencininki, bozuk satır ve yanlış anahtar alınmaz", async () => {
+  assert.deepEqual(await haftaListesiCoz(OL.anahtar, OL.c, OL.k), OL.H);
+  assert.equal(await haftaListesiCoz(OL.anahtar, OL.c, KA), null);
+  assert.equal(await haftaListesiCoz("A".repeat(22), OL.c, OL.k), null);
+  assert.equal(await haftaListesiCoz(OL.anahtar, OL.hafta, OL.k), null);          // liste değil, haftalık program
+  assert.equal(await haftaListesiCoz(OL.anahtar, "bozuk", OL.k), null);
+});
+
+test("listeAdresi: haftanın yükündeki L; yoksa ya da bozuksa null", () => {
+  assert.deepEqual(listeAdresi({ L: [KA, KB] }), { i: KA, a: KB });
+  for (const L of [undefined, null, [], [KA], [KA, 5], ["x", KB], "x"]) assert.equal(listeAdresi({ L }), null);
+});
+
+test("listeBirlestir: eksik haftalar eklenir; başlamamış hafta, var olan hafta ve bozuk satır eklenmez", () => {
+  const l = [{ yuk: "v1", h: "2026-12-07", k: KA, eklenme: "t0" }, { yuk: "b", h: "2026-11-30", k: KB, eklenme: "t0" }];
+  const H = [["2026-12-14", KA, KB], ["2026-12-07", KA, KB], ["2026-11-30", KB, KA], ["bozuk", KA, KB], ["2026-11-23", "x", KB], null];
+  const y = listeBirlestir(l, KA, H, "2026-12-12", "t1");
+  assert.deepEqual(y, [...l, { yuk: "2." + KB + "." + KA, h: "2026-11-30", k: KA, eklenme: "t1" }]);
+  assert.equal(listeBirlestir(y, KA, H, "2026-12-12", "t2"), null);               // yeni bir şey yok
+  assert.equal(listeBirlestir(y, KA, H, "2026-12-14", "t2").length, 4);           // günü gelen hafta görünür
+  assert.equal(listeBirlestir(l, KA, H, "2026-12-12", "t1", 2), null);            // yer yoksa var olanlar atılmaz
+});
+
+test("haftaGruplari: öğrencinin haftaları yeniden eskiye sıralanır", () => {
+  const l = [{ yuk: "a", h: "2026-11-30", k: KA }, { yuk: "b", h: "2026-12-07", k: KA }, { yuk: "c", h: "2026-11-23", k: KA }];
+  assert.deepEqual(haftaGruplari(l)[0].haftalar.map((w) => w.yuk), ["b", "a", "c"]);
 });
 
 test("cihazOzeti: aynı cihaz + öğrenci aynı, başka öğrencide farklı; 22 karakter, kimliği içermez", async () => {
