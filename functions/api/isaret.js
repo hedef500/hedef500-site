@@ -1,5 +1,5 @@
 import {
-  KOD_DESENI, isaretGecerli, ileriGunMu, cokEskiMi, yeniIsaretDenetle, simdi, yanit, govdeOku, eskileriSil, guvenli,
+  KOD_DESENI, isaretGecerli, ileriGunMu, cokEskiMi, yeniIsaretDenetle, iptalMi, yenilendi, cihazYaz, simdi, yanit, govdeOku, eskileriSil, guvenli,
 } from "../_lib/kurallar.js";
 
 const SINIR = 1024;
@@ -15,6 +15,7 @@ export const onRequestPost = guvenli(async (context) => {
   if (!is) return yanit({ hata: "gecersiz" }, 400);
   if (ileriGunMu(is.d, now)) return yanit({ hata: "ileri" }, 403);
   if (cokEskiMi(is.d, now)) return yanit({ hata: "gecersiz" }, 400);
+  if (await iptalMi(env, is.k)) return yenilendi();
   const engel = await yeniIsaretDenetle(env, is.k, is.g, is.d);
   if (engel) return engel;
 
@@ -31,6 +32,7 @@ export const onRequestPost = guvenli(async (context) => {
     .bind(is.k, is.g, is.d, is.t, zaman, zaman, is.a)
     .run();
   if (sonuc.meta.changes === 0) return yanit({ hata: "onayli" }, 409);
+  await cihazYaz(env, is.k, oku.govde, now);
   return yanit({ ok: true, zaman });
 });
 
@@ -41,6 +43,7 @@ export const onRequestGet = guvenli(async (context) => {
 
   const k = new URL(request.url).searchParams.get("k");
   if (typeof k !== "string" || !KOD_DESENI.test(k)) return yanit({ hata: "gecersiz" }, 400);
+  if (await iptalMi(env, k)) return yenilendi();
   const { results } = await env.DB
     .prepare("SELECT gorev, tamam, onayli, zaman, adet FROM isaret WHERE kod = ? ORDER BY gorev")
     .bind(k)

@@ -47,3 +47,23 @@ CREATE INDEX IF NOT EXISTS notlar_zaman ON notlar(zaman);
 -- notları (cek.js notlariOku) iletilmiş satırları taramaz.
 CREATE INDEX IF NOT EXISTS notlar_icerik_zaman ON notlar(zaman) WHERE c IS NOT NULL;
 CREATE INDEX IF NOT EXISTS notlar_icerik_kod ON notlar(kod) WHERE c IS NOT NULL;
+
+-- 3.79: koçun yenilediği (kapattığı) öğrenci kodları ve program kayıt kimlikleri. Bu kodlarla hiçbir şey okunmaz / yazılmaz.
+CREATE TABLE IF NOT EXISTS iptal (
+  kod TEXT PRIMARY KEY,
+  zaman TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS iptal_zaman ON iptal(zaman);
+
+-- 3.79: işaret / not gönderen cihazlar. c = tarayıcıda üretilen rastgele kimlik ile öğrenci kodunun SHA-256 özeti;
+-- tur "t" telefon-tablet, "b" bilgisayar. Yalnız kaç ayrı cihaz olduğunu saymak için.
+CREATE TABLE IF NOT EXISTS cihaz (
+  kod TEXT NOT NULL,
+  c TEXT NOT NULL,
+  tur TEXT NOT NULL,
+  son TEXT NOT NULL,
+  PRIMARY KEY (kod, c)
+);
+
+CREATE INDEX IF NOT EXISTS cihaz_son ON cihaz(son);

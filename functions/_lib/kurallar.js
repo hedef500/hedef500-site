@@ -11,6 +11,9 @@ const NOT_ICERIK_MS = 30 * 86400 * 1000;
 export const HAFTALIK_EN_COK = 300;
 const EN_ESKI_GUN = 90;
 const EN_COK_BAYT = 500 * 1024 * 1024;
+const IPTAL_SAKLAMA_MS = 120 * 86400 * 1000; // görev tarihi en çok 90 gün eski olabilir; sonrasında eski bağlantı zaten işlemez
+const EN_COK_CIHAZ = 20;                     // kod başına sayılan en çok cihaz
+export const CIHAZ_PENCERE_MS = 7 * 86400 * 1000;
 
 export function bugunTR(now) {
   return new Date(now.getTime() + TR_KAYMA_MS).toISOString().slice(0, 10);
@@ -75,6 +78,33 @@ export async function yeniIsaretDenetle(env, kod, gorev, tarih) {
   return (await dolu(env)) ? yanit({ hata: "dolu" }, 503) : null;
 }
 
+// 3.79: koç bu kodu (ya da program kaydını) yenileyip kapattı mı?
+export async function iptalMi(env, kod) {
+  return (await env.DB.prepare("SELECT 1 AS v FROM iptal WHERE kod = ?").bind(kod).first()) !== null;
+}
+
+export function yenilendi() {
+  return yanit({ hata: "yenilendi" }, 410);
+}
+
+// 3.79: işaret / not gönderen cihazı sayar (gövdedeki isteğe bağlı cihaz + tur). Bozuk ya da eksikse yok sayılır; gönderimi
+// hiçbir zaman engellemez.
+export async function cihazYaz(env, kod, govde, now) {
+  const { cihaz, tur } = govde;
+  if (typeof cihaz !== "string" || !KOD_DESENI.test(cihaz) || (tur !== "t" && tur !== "b")) return;
+  const zaman = now.toISOString();
+  const sonuc = await env.DB
+    .prepare("UPDATE cihaz SET son = ?, tur = ? WHERE kod = ? AND c = ?").bind(zaman, tur, kod, cihaz).run();
+  if (sonuc.meta.changes > 0 || (await dolu(env))) return;
+  await env.DB
+    .prepare(
+      "INSERT INTO cihaz (kod, c, tur, son) SELECT ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM cihaz WHERE kod = ?) < ? " +
+      "ON CONFLICT(kod, c) DO NOTHING"
+    )
+    .bind(kod, cihaz, tur, zaman, kod, EN_COK_CIHAZ)
+    .run();
+}
+
 // Sabit "şimdi" (SIMDI) yalnızca test ortamında (TEST_MODU === "1") kullanılır; canlıda yok sayılır.
 export function simdi(env) {
   if (env && env.TEST_MODU === "1" && env.SIMDI) {
@@ -126,6 +156,14 @@ export async function eskileriSil(env, now) {
   await env.DB
     .prepare("DELETE FROM koc WHERE rowid IN (SELECT rowid FROM koc WHERE zaman < ? LIMIT 200)")
     .bind(sinir)
+    .run();
+  await env.DB
+    .prepare("DELETE FROM cihaz WHERE rowid IN (SELECT rowid FROM cihaz WHERE son < ? LIMIT 200)")
+    .bind(sinir)
+    .run();
+  await env.DB
+    .prepare("DELETE FROM iptal WHERE rowid IN (SELECT rowid FROM iptal WHERE zaman < ? LIMIT 200)")
+    .bind(new Date(now.getTime() - IPTAL_SAKLAMA_MS).toISOString())
     .run();
 }
 

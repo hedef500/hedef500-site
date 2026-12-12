@@ -37,7 +37,7 @@
     <div class="kap kap-dar">
       <p class="politika-ust">6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) md. 10</p>
       <h1>Gizlilik Politikası ve KVKK Aydınlatma Metni</h1>
-      <p class="politika-tarih">Sürüm 1.3 · Son güncelleme: 3 Aralık 2026</p>
+      <p class="politika-tarih">Sürüm 1.4 · Son güncelleme: 12 Aralık 2026</p>
     </div>
   </div>
 
@@ -125,6 +125,8 @@
         <li>rastgele kod, görev numarası ve günü, yapıldı durumu, koçun kararı (onaylandı, kabul edilmedi, yapılmadı), çözülen soru sayısı ve işaret zamanı;</li>
         <li>haftalık programın <strong>şifreli</strong> hâli (şifreyi çözecek anahtar yalnızca QR kodunda ya da bağlantıdadır, sunucuda yoktur);</li>
         <li>öğrenci notunun telefonda <strong>şifrelenmiş</strong> hâli ve notun gönderilme zamanı;</li>
+        <li>işaret ya da not gönderen cihaz için tarayıcıda üretilen rastgele bir kodun özeti, cihazın telefon mu bilgisayar mı olduğu ve son gönderim zamanı (koç yalnızca son 7 günde kaç ayrı telefon ve bilgisayardan gönderildiğini görür; bağlantının başkasının eline geçtiğini fark edebilmesi içindir. Cihazın markası, modeli, konumu ya da IP adresi kaydedilmez);</li>
+        <li>koçun yenileyip kapattığı eski bağlantıların rastgele kodları (eski bağlantı bir daha kullanılamasın diye);</li>
         <li>rastgele kodun hangi Hedef500 kurulumuna bağlı olduğunu gösteren kayıt (kodun yanında yalnızca programın gizli anahtarından türetilmiş bir özet ve son eşitleme zamanı; başka bir programın o kodun işaretlerini okumasını engeller).</li>
       </ul>
       <p>Bu kayıtlar Türkiye'deki sunucuda tutulur. Kayıtlarda öğrencinin adı, okulu ya da telefonu yoktur; sunucu şifreli içerikleri okuyamaz. Öğrencinin işaretleri ve notları ayrıca kendi telefonunun tarayıcısında saklanır (bkz. 9. bölüm). Öğrencilerin nota kişisel bilgi (ad, telefon, adres) yazmaması önerilir.</p>
@@ -193,6 +195,8 @@
           <tr><th scope="row">Sorun ve belge bildirimleri</th><td>Sorun çözüldükten sonra en çok 1 yıl</td></tr>
           <tr><th scope="row">İşaretleme kayıtları ve şifreli haftalık program</th><td>Son değişiklikten 60 gün sonra kendiliğinden silinir</td></tr>
           <tr><th scope="row">Öğrenci notunun şifreli içeriği</th><td>Koçun programına ulaşınca hemen, ulaşmazsa en çok 30 gün sonra silinir; içeriksiz not kaydı 60 günde silinir</td></tr>
+          <tr><th scope="row">Gönderen cihazın rastgele kod özeti ve türü</th><td>O cihazdan yapılan son gönderimden 60 gün sonra silinir</td></tr>
+          <tr><th scope="row">Yenilenen (kapatılan) bağlantı</th><td>İşaretler, notlar ve şifreli program hemen silinir; yalnızca eski rastgele kodlar 120 gün tutulur</td></tr>
           <tr><th scope="row">Rastgele kodun Hedef500 kurulumuna bağlandığı kayıt</th><td>Koçun programı o kodu 60 gün eşitlemezse kendiliğinden silinir</td></tr>
           <tr><th scope="row">Öğrencinin telefonundaki notlar</th><td>70 günden eski olanlar sayfa açıldığında silinir</td></tr>
         </tbody>
@@ -220,6 +224,7 @@
     <section id="cerez">
       <h2>9. Çerezler ve tarayıcı depolaması</h2>
       <p>Bu site çerez kullanmaz. Öğrenci işaretleme sayfası, öğrencinin işaretlerini ve yazdığı notları internet olmadan da görebilmesi için yalnızca öğrencinin kendi telefonunun tarayıcısında (yerel depolama) tutar. Bu, sayfanın çalışması için <strong>kesinlikle gerekli teknik depolamadır</strong>; izleme, reklam ya da pazarlama amacıyla kullanılmaz, başka sitelerle paylaşılmaz. Bu nedenle ayrıca rıza istenmez. 70 günden eski notlar sayfa açıldığında kendiliğinden silinir; bu bilgiler tarayıcı verileri silinerek her zaman kaldırılabilir.</p>
+      <p>Öğrenci bir görev ya da not gönderdiğinde aynı yerde rastgele üretilmiş bir <strong>cihaz kodu</strong> da oluşturulur. Amacı güvenliktir: koç, bağlantının kaç ayrı cihazdan kullanıldığını görerek başkasının eline geçtiğini fark edebilir. Sunucuya kodun kendisi değil, öğrencinin rastgele koduyla birlikte alınmış özeti gider; bu özetle öğrencinin kimliği, başka siteler ya da aynı telefondan açılan başka bir öğrencinin bağlantısı eşleştirilemez. Reklam ya da izleme için kullanılmaz. Hukuki sebebi meşru menfaattir (bkz. 4. bölüm); tarayıcı verileri silinerek kaldırılabilir.</p>
     </section>
 
     <section id="haklar">

@@ -169,7 +169,7 @@ test("şema sütunları birebir; IP/user-agent saklanmaz", async () => {
   assert.ok(!tum.includes("GIZLI-UA") && !tum.includes("203.0.113.9"));
 });
 
-test("her uç sabit sayıda sorgu, en çok 8 (5000 onay, 2000 kod)", async () => {
+test("her uç sabit sayıda sorgu, en çok 12 (5000 onay, 2000 kod)", async () => {
   const env = ortam();
   const kod = (i) => "K" + String(i).padStart(21, "0");
   const kodlar = Array.from({ length: 2000 }, (_, i) => kod(i));
@@ -177,16 +177,16 @@ test("her uç sabit sayıda sorgu, en çok 8 (5000 onay, 2000 kod)", async () =>
   env.DB.sorgu = 0;
   const [s, j] = await cek(env, { kodlar, onaylar });
   assert.equal(s, 200);
-  assert.ok(env.DB.sorgu <= 7, "cek sorgu: " + env.DB.sorgu);
+  assert.ok(env.DB.sorgu <= 9, "cek sorgu: " + env.DB.sorgu);
   assert.equal(j.isaretler.length, 0);
   const n = env.DB._db.prepare("SELECT COUNT(*) AS n FROM isaret").get().n;
   assert.equal(Number(n), 5000);
   env.DB.sorgu = 0;
   await ip(env, { k: K1, g: 1, d: "2026-11-30", t: 1 });
-  assert.ok(env.DB.sorgu <= 8, "isaret POST sorgu: " + env.DB.sorgu);
+  assert.ok(env.DB.sorgu <= 12, "isaret POST sorgu: " + env.DB.sorgu);
   env.DB.sorgu = 0;
   await al(env, K1);
-  assert.ok(env.DB.sorgu <= 5, "isaret GET sorgu: " + env.DB.sorgu);
+  assert.ok(env.DB.sorgu <= 8, "isaret GET sorgu: " + env.DB.sorgu);
 });
 
 test("saklama silmesi degisme dizinini kullanır", () => {
@@ -253,7 +253,7 @@ test("cek: kodlar boşken (yalnız gönderim) okuma sorgusu yapılmaz", async ()
   const [s, j] = await cek(env, { kodlar: [], onaylar: [[K1, 5, "2026-11-30", 1]] });
   assert.equal(s, 200);
   assert.deepEqual(j, { isaretler: [] });
-  assert.equal(env.DB.sorgu, 6, "saklama silmeleri (işaret + not içeriği + not satırı + koç) + boyut + onay yazımı");
+  assert.equal(env.DB.sorgu, 8, "saklama silmeleri (işaret + not içeriği + not satırı + koç + cihaz + kapalı kod) + boyut + onay yazımı");
   const sat = await env.DB.prepare("SELECT onayli FROM isaret WHERE kod = ? AND gorev = 5").bind(K1).first();
   assert.equal(sat.onayli, 1);
 });

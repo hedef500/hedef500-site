@@ -114,7 +114,7 @@ test("yeni biçim: boş kodlar + oku alanı da yeni sayılır", async () => {
   const env = ortam();
   const [s, y] = await cek(env, { kodlar: [], oku: 1, onaylar: [] });
   assert.equal(s, 200);
-  assert.deepEqual(y, { isaretler: [], notlar: [], yetkisiz: [] });
+  assert.deepEqual(y, { isaretler: [], notlar: [], yetkisiz: [], yenilenen: [], cihazlar: [] });
 });
 
 // Koç kaydı saklama: sahibin eşitlemesi zamanı en çok günde bir yeniler; 60 gün eşitlenmeyen kayıt silinir.

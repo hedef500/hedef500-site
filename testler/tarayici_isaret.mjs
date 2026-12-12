@@ -3,6 +3,8 @@
 // node --test bunu çalıştırmaz (adı *.test.mjs değil); elle:  node --no-warnings testler/tarayici_isaret.mjs [ekran.png]
 // Sınanan (3.78): boş kutu uyarı verir; 0 gönderilir ve koç kararı bekler; 12 ile işaretlenir; koç reddedince görev kırmızı
 // görünür, öğrenci sayıyı düzeltip yeniden gönderir; yapılmadı gri görünür; onaylı görev kilitlidir.
+// 3.79: gönderen cihaz bir kez sayılır; kısa bağlantı internetsiz son açılan hâliyle açılır; koç bağlantıyı yenileyince açık
+// sayfa da yeniden açılan sayfa da "yenilendi" der, telefondaki kopya silinir.
 import { spawn } from "node:child_process";
 import http from "node:http";
 import { readFileSync, mkdtempSync, rmSync, existsSync, writeFileSync } from "node:fs";
@@ -147,6 +149,46 @@ try {
   await kararVer(1); await tikla(); await bekle(600);
   d = await durum(); k = kayit();
   denetle(d.rozet.includes("onayladı") && d.kilitli && k.onayli === 1 && k.tamam === 1, "onaylı görev kilitli", { d, k });
+
+  // ---- 3.79: cihaz sayısı ve yenilenen bağlantı (kısa QR)
+  const sorgu = (sql) => { const v = new DatabaseSync(vt, { readOnly: true }); try { return v.prepare(sql).all(); } finally { v.close(); } };
+  const c = sorgu("SELECT kod, tur, length(c) AS n FROM cihaz");
+  denetle(c.length === 1 && c[0].kod === KOD && c[0].tur === "b" && c[0].n === 22, "gönderen cihaz bir kez sayıldı", c);
+  denetle(!sorgu("SELECT c FROM cihaz").some((x) => x.c === "") && (await js("localStorage.getItem('h500_cihaz')")) !== sorgu("SELECT c FROM cihaz")[0].c,
+    "cihaz kimliğinin kendisi sunucuya gitmez", null);
+
+  const v2 = JSON.parse(readFileSync(path.join(SITE, "testler", "ornek_v2.json"), "utf8"));
+  const I = "iiiiiiiiiiiiiiiiiiiiii", Y = "yyyyyyyyyyyyyyyyyyyyyy", T = "TTTTTTTTTTTTTTTTTTTTTT";
+  const api = async (yol, g) => (await fetch(`http://127.0.0.1:${API_PORT}/api/${yol}`, { method: "POST", body: JSON.stringify(g) })).status;
+  denetle(await api("program", { i: I, y: Y, c: v2.c }) === 200, "kısa bağlantı yüklendi", null);
+  const git = async (h) => { await js(`location.hash = ${JSON.stringify(h)}`); await bekle(900); };
+  const gorunen = () => js(`({ gorev: document.querySelectorAll('.gorev').length, yen: !document.getElementById('yenilendi').hidden,
+    hatalar: ['hata','yok','ag','eski'].filter((x) => !document.getElementById(x).hidden) })`);
+  const bag = "#2." + I + "." + v2.anahtar;
+  await git(bag);
+  let g = await gorunen();
+  denetle(g.gorev > 0 && !g.yen, "kısa bağlantı açıldı", g);
+  await git("#");
+  await cdp("Network.enable");
+  await cdp("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+  await git(bag);
+  g = await gorunen();
+  denetle(g.gorev > 0, "internetsiz son açılan hâli açılır", g);
+  await cdp("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+  const kod2 = await js(`JSON.parse(localStorage.getItem('h500_haftalar')).find((w) => w.yuk.startsWith('2.')).k`);
+  denetle(await api("yenile", { k: kod2, t: T, programlar: [[I, Y]] }) === 200, "koç bağlantıyı yeniledi", null);
+  await js("document.querySelector('button.gorev:not(.kilitli)').click()"); await bekle(900);
+  g = await gorunen();
+  denetle(g.gorev === 0 && g.yen && !g.hatalar.length, "açık sayfada göreve dokununca: yenilendi", g);
+  await cdp("Page.reload"); await bekle(1200);
+  g = await gorunen();
+  const depo = await js(`({ h: localStorage.getItem('h500_haftalar'), p: localStorage.getItem('hedef500_program') })`);
+  denetle(g.gorev === 0 && g.yen && !g.hatalar.length, "yeniden açınca: yenilendi", g);
+  denetle(!depo.h.includes(I) && !(depo.p || "").includes(I), "telefondaki kopya silindi", depo);
+  if (EKRAN) {
+    const r = await cdp("Page.captureScreenshot", { format: "png" });
+    writeFileSync(EKRAN.replace(/\.png$/, "_yenilendi.png"), Buffer.from(r.result.data, "base64"));
+  }
 } catch (e) {
   console.error(e); hata++;
 }

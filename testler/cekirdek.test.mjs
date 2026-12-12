@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   yukuCoz, bugunTR, gunKilitli, gorevTarihi, kuyrukBirlestir, gunAdi, kuyruktanCikar, yukGecerli, cozmeDestekli, gorevIsaretli, soruSayisiGecerli, gonderilecekAdet,
-  notSifrele, notCoz, notMetniGecerli, yeniNotKimligi, haftaEkle, haftalarimSec,
+  notSifrele, notCoz, notMetniGecerli, yeniNotKimligi, haftaEkle, haftalarimSec, cihazOzeti, cihazTuru,
 } from "../p/cekirdek.js";
 import { bugunTR as sunucuBugunTR } from "../functions/_lib/kurallar.js";
 
@@ -301,4 +301,27 @@ test("haftalarimSec: açık haftanın öğrencisininkiler; hafta açık değilse
   assert.deepEqual(haftalarimSec(l, KB).map((x) => x.yuk), ["b1"]);
   assert.deepEqual(haftalarimSec(l, null).map((x) => x.yuk), ["a1", "b1", "e1"]);
   assert.deepEqual(haftalarimSec(undefined, KA), []);
+});
+
+test("cihazOzeti: aynı cihaz + öğrenci aynı, başka öğrencide farklı; 22 karakter, kimliği içermez", async () => {
+  const a = await cihazOzeti("kimlik", "k1");
+  assert.match(a, /^[A-Za-z0-9_-]{22}$/);
+  assert.equal(a, await cihazOzeti("kimlik", "k1"));
+  assert.notEqual(a, await cihazOzeti("kimlik", "k2"));
+  assert.notEqual(a, await cihazOzeti("baska", "k1"));
+});
+
+test("cihazTuru: telefon / tablet t, bilgisayar b", () => {
+  const ua = (userAgent, ek = {}) => cihazTuru({ userAgent, ...ek });
+  assert.equal(ua("Mozilla/5.0 (Linux; Android 14; SM-A546E) Chrome/130 Mobile Safari/537.36"), "t");
+  assert.equal(ua("Mozilla/5.0 (Linux; Android 13; SM-X200) Chrome/130 Safari/537.36"), "t");
+  assert.equal(ua("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)"), "t");
+  assert.equal(ua("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", { maxTouchPoints: 5 }), "t");
+  assert.equal(ua("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", { maxTouchPoints: 0 }), "b");
+  assert.equal(ua("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130"), "b");
+  assert.equal(cihazTuru(undefined), "b");
+});
+
+test("programYanitTuru: 410 yenilendi", () => {
+  assert.deepEqual([200, 410, 404, 400, 500].map(programYanitTuru), ["tamam", "yenilendi", "yok", "yok", "ag"]);
 });

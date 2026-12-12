@@ -1,5 +1,5 @@
 import {
-  KOD_DESENI, notGecerli, bugunTR, dolu, simdi, yanit, govdeOku, eskileriSil, guvenli,
+  KOD_DESENI, notGecerli, bugunTR, dolu, iptalMi, yenilendi, cihazYaz, simdi, yanit, govdeOku, eskileriSil, guvenli,
 } from "../_lib/kurallar.js";
 
 const SINIR = 8192;
@@ -15,6 +15,8 @@ export const onRequestPost = guvenli(async (context) => {
   if (oku.yanit) return oku.yanit;
   const nt = notGecerli(oku.govde, now);
   if (!nt) return yanit({ hata: "gecersiz" }, 400);
+
+  if (await iptalMi(env, nt.k)) return yenilendi();
 
   // Yeniden gönderim (bağlantı koptuysa): aynı (kod, n) ilk kaydın kimliğini döndürür, yeni satır açmaz.
   const mevcut = await env.DB
@@ -41,6 +43,7 @@ export const onRequestPost = guvenli(async (context) => {
     )
     .bind(nt.k, nt.n, nt.h, nt.d, nt.c, zaman)
     .run();
+  await cihazYaz(env, nt.k, oku.govde, now);
   const kayit = await env.DB
     .prepare("SELECT id, zaman FROM notlar WHERE kod = ? AND n = ?")
     .bind(nt.k, nt.n)
@@ -55,6 +58,7 @@ export const onRequestGet = guvenli(async (context) => {
 
   const k = new URL(request.url).searchParams.get("k");
   if (typeof k !== "string" || !KOD_DESENI.test(k)) return yanit({ hata: "gecersiz" }, 400);
+  if (await iptalMi(env, k)) return yenilendi();
   const { results } = await env.DB
     .prepare("SELECT id, tarih, zaman, okundu FROM notlar WHERE kod = ? ORDER BY id")
     .bind(k)

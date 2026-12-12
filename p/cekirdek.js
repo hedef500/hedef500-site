@@ -39,6 +39,7 @@ export async function sifreCoz(aB64, cB64) {
 // sonra yeniden denenir). Ağ hatasında durum 0 / null verilir.
 export function programYanitTuru(durum) {
   if (durum === 200) return "tamam";
+  if (durum === 410) return "yenilendi";   // 3.79: koç bağlantıyı yeniledi, bu QR artık geçersiz
   if (durum === 404 || durum === 400) return "yok";
   return "ag";
 }
@@ -227,6 +228,22 @@ export function eskiNotlariAyikla(depo, bugun, gun = 70) {
 export function haftaEkle(liste, yuk, h, k, eklenme, enCok = 26) {
   const kalan = (Array.isArray(liste) ? liste : []).filter((x) => x && x.yuk !== yuk && !(k && x.k === k && x.h === h));
   return [{ yuk, h, k, eklenme }, ...kalan].slice(0, enCok);
+}
+
+// ---- 3.79: gönderen cihaz (koç kaç ayrı telefon / bilgisayardan gönderildiğini görür) ----
+// Sunucuya telefondaki rastgele kimliğin kendisi değil, öğrenci koduyla birlikte özeti gider: aynı telefondan açılan iki
+// öğrencinin (kardeş) kayıtları birbirine bağlanamaz.
+export async function cihazOzeti(kimlik, kod) {
+  const ozet = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`cihaz|${kimlik}|${kod}`));
+  return bayt64url(new Uint8Array(ozet).slice(0, 16));
+}
+
+// "t" telefon / tablet, "b" bilgisayar. iPad kendini Mac olarak tanıtır; dokunmatik olmasından anlaşılır.
+export function cihazTuru(nav) {
+  const ua = String((nav && nav.userAgent) || "");
+  if (nav && nav.userAgentData && nav.userAgentData.mobile) return "t";
+  if (/Android|iPhone|iPad|iPod|Mobi/i.test(ua)) return "t";
+  return /Macintosh/.test(ua) && nav.maxTouchPoints > 1 ? "t" : "b";
 }
 
 // Açık haftanın öğrencisine (k) ait haftalar; hafta açık değilse (k yok) hepsi. Kodu bilinmeyen eski kayıtlar bir

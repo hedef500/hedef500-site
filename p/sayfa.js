@@ -1,11 +1,12 @@
 import {
   sayiTemizle, gorevDurumu, yukuCoz, v2Ayir, sifreCoz, hamYukuCoz, programYanitTuru, bugunTR, gunKilitli, gorevTarihi, gunAdi, kuyrukBirlestir, kuyruktanCikar, yukGecerli, cozmeDestekli, gorevIsaretli, soruSayisiGecerli, gonderilecekAdet, notSifrele, notMetniGecerli, yeniNotKimligi, eskiNotlariAyikla,
-  haftaEkle, haftalarimSec,
+  haftaEkle, haftalarimSec, cihazOzeti, cihazTuru,
 } from "./cekirdek.js";
 
 const HAFTA_ANAHTAR = "h500_haftalar";
 const KUYRUK_ANAHTAR = "h500_kuyruk";
 const NOT_ANAHTAR = "h500_notlar";   // { "<kod>|<tarih>": [{n, metin, zaman, id, h, a?, red?}] }
+const CIHAZ_ANAHTAR = "h500_cihaz";  // bu tarayıcının rastgele kimliği (sunucuya yalnız özeti gider)
 const EN_COK_HAFTA = 26;
 const DERS_ADI = { TUR: "Türkçe", MAT: "Matematik", FEN: "Fen Bilimleri", INK: "İnkılap Tarihi", DIN: "Din Kültürü", ING: "İngilizce" };
 const MSG_KILIT = "Günü gelince işaretleyebilirsin";
@@ -62,6 +63,7 @@ let sunucuNot = new Map(); // tarih -> [{id, okundu}] (GET /api/not)
 let hataGoster = false;
 let eskiTarayici = false; // bağlantıyı açmaya gereken DecompressionStream yok
 let programYok = false;   // kısa QR: sunucuda kayıt yok ya da çözülemedi
+let yenilendi = false;    // koç bağlantıyı yeniledi: bu QR kapalı (410)
 let agBekle = false;      // kısa QR: internet / sunucu sorunu — bağlantı gelince yeniden açılır
 const PROGRAM_ONBELLEK = "hedef500_program";   // i -> şifreli veri (son açılanlar; internetsizken yeniden açmak için)
 
@@ -69,12 +71,37 @@ function haftaKaydet(yuk, h, k) {
   yaz(HAFTA_ANAHTAR, haftaEkle(oku(HAFTA_ANAHTAR, []), yuk, h, k, new Date().toISOString(), EN_COK_HAFTA));
 }
 
+// Koç bağlantıyı yeniledi: açık hafta kapanır, telefondaki kopyası ve bu öğrenci koduna ait "Haftalarım" kayıtları silinir.
+function yenilendiGoster() {
+  const yuk = baglantiYuku(), v2 = v2Ayir(yuk), k = hafta ? hafta.k : null;
+  yaz(HAFTA_ANAHTAR, oku(HAFTA_ANAHTAR, []).filter((w) => w && w.yuk !== yuk && !(k && w.k === k)));
+  if (v2) {
+    const onbellek = okuNesne(PROGRAM_ONBELLEK);
+    if (v2.i in onbellek) { delete onbellek[v2.i]; yaz(PROGRAM_ONBELLEK, onbellek); }
+  }
+  hafta = null; v2Anahtar = null; hataGoster = true; yenilendi = true;
+  bildir("");
+  ciz();
+}
+
+// Gönderime eklenen cihaz bilgisi. Tarayıcı saklamaya izin vermiyorsa (gizli pencere) boş: her açılış yeni cihaz sayılmasın.
+async function cihazBilgisi(k) {
+  try {
+    let kimlik = localStorage.getItem(CIHAZ_ANAHTAR);
+    if (!kimlik) {
+      kimlik = yeniNotKimligi();
+      localStorage.setItem(CIHAZ_ANAHTAR, kimlik);
+    }
+    return { cihaz: await cihazOzeti(kimlik, k), tur: cihazTuru(navigator) };
+  } catch { return {}; }
+}
+
 // Öğrenci kodu (k) yazılmadan kaydedilmiş eski "Haftalarım" kayıtları: bağlantı telefonda çözülebiliyorsa (v1 kendi
 // içinde, v2 son açılanlar önbelleğinde) kod eklenir; çözülemeyenler bir öğrencinin haftası açıkken gösterilmez.
 async function kimliksizleriTamamla() {
   const liste = oku(HAFTA_ANAHTAR, []);
   if (!Array.isArray(liste) || !liste.some((w) => w && !w.k)) return;
-  const onbellek = oku(PROGRAM_ONBELLEK, {});
+  const onbellek = okuNesne(PROGRAM_ONBELLEK);
   let degisti = false;
   for (const w of liste) {
     if (!w || w.k || typeof w.yuk !== "string") continue;
@@ -117,11 +144,12 @@ function ciz() {
   $("yardim").hidden = true;
   $("hata").hidden = true;
   $("yok").hidden = true;
+  $("yenilendi").hidden = !yenilendi;
   $("ag").hidden = true;
   $("eski").hidden = true;
   if (!hafta) {
     $("hafta-bilgi").hidden = true;
-    $("hata").hidden = !hataGoster || eskiTarayici || programYok;
+    $("hata").hidden = !hataGoster || eskiTarayici || programYok || yenilendi;
     $("yok").hidden = !hataGoster || !programYok || agBekle;
     $("ag").hidden = !hataGoster || !agBekle;
     $("eski").hidden = !hataGoster || !eskiTarayici;
@@ -357,7 +385,7 @@ async function notGecis() {
         r = await fetch("/api/not", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ k: kod, n: x.n, h: x.h, d: tarih, c }),
+          body: JSON.stringify({ k: kod, n: x.n, h: x.h, d: tarih, c, ...(await cihazBilgisi(kod)) }),
         });
       } catch { return false; } // çevrimdışı: notlar telefonda bekler
       if (r.status === 200) {
@@ -370,8 +398,9 @@ async function notGecis() {
         notMesaj.set(tarih, MSG_NOT_COK);
         ciz();
         return false;
-      } else if (r.status === 400 || r.status === 413) {
+      } else if (r.status === 400 || r.status === 413 || r.status === 410) {
         notGuncelle(kod, tarih, x.n, (y) => { y.red = true; delete y.a; });
+        if (r.status === 410 && hafta && hafta.k === kod) yenilendiGoster();
       } // 5xx ve diğerleri: kuyrukta kalır
     }
   }
@@ -384,6 +413,7 @@ async function notDurumOku() {
   const k = hafta.k;
   try {
     const r = await fetch("/api/not?k=" + encodeURIComponent(k), { cache: "no-store" });
+    if (r.status === 410 && hafta && hafta.k === k) { yenilendiGoster(); return; }
     if (!r.ok || !hafta || hafta.k !== k) return;
     const j = await r.json();
     const yeni = new Map();
@@ -417,6 +447,7 @@ async function sunucuyuOku() {
   const k = hafta.k;
   try {
     const r = await fetch("/api/isaret?k=" + encodeURIComponent(k), { cache: "no-store" });
+    if (r.status === 410 && hafta && hafta.k === k) { yenilendiGoster(); return; }
     if (!r.ok || !hafta || hafta.k !== k) return;
     const j = await r.json();
     const sunucu = new Map(j.isaretler.map(([g, t, o, z, a]) => [g, { t, onayli: o, zaman: z, adet: typeof a === "number" ? a : null }]));
@@ -431,9 +462,10 @@ function kuyrugaEkle(kayit) {
   yaz(KUYRUK_ANAHTAR, q);
 }
 
-function gonder(k, g, d, t, a) {
+async function gonder(k, g, d, t, a) {
   const govde = { k, g, d, t };
   if (t === 1 && typeof a === "number") govde.a = a;
+  Object.assign(govde, await cihazBilgisi(k));
   return fetch("/api/isaret", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -501,6 +533,7 @@ async function isaretle(g, tarih, yeni, a, onceki) {
     yaz(KUYRUK_ANAHTAR, kuyruktanCikar(oku(KUYRUK_ANAHTAR, []), k, g));
     tepki.set(g, { metin: MSG_KAYIT, red: false }); bildir("");
   }
+  else if (r.status === 410) { yenilendiGoster(); return; }
   else if (r.status === 403) { durum.set(g, onceki); tepki.set(g, { metin: MSG_KILIT, red: true }); }
   else if (r.status === 409) { durum.set(g, { t: 1, onayli: 1, adet: onceki.adet ?? null }); tepki.set(g, { metin: MSG_ONAY, red: false }); }
   else { durum.set(g, onceki); tepki.set(g, { metin: "Şimdi kaydedilemedi, biraz sonra tekrar dene.", red: true }); }
@@ -516,7 +549,7 @@ async function kuyruguBosalt() {
       let r;
       try { r = await gonder(x.k, x.g, x.d, x.t, x.a); } catch { return; } // hâlâ çevrimdışı
       if (r.status >= 500 || r.status === 413) continue; // sunucu sorunu: kuyrukta kalsın
-      // 200, 400, 403, 409: işlendi ya da hiç kabul edilmeyecek; kuyruktan çıkar
+      // 200, 400, 403, 409, 410: işlendi ya da hiç kabul edilmeyecek; kuyruktan çıkar
       yaz(KUYRUK_ANAHTAR, oku(KUYRUK_ANAHTAR, []).filter((y) => !(y.g === x.g && y.k === x.k && y.zaman === x.zaman)));
     }
     if (!oku(KUYRUK_ANAHTAR, []).length) bildir("");
@@ -525,10 +558,14 @@ async function kuyruguBosalt() {
 }
 
 // ---- açılış ----
+function baglantiYuku() {
+  const yuk = location.hash.slice(1);
+  try { return decodeURIComponent(yuk); } catch { return yuk; }
+}
+
 async function ac() {
-  let yuk = location.hash.slice(1);
-  try { yuk = decodeURIComponent(yuk); } catch { /* olduğu gibi */ }
-  hafta = null; hataGoster = false; eskiTarayici = false; programYok = false; agBekle = false; tepki = new Map(); durum = new Map(); taslak = new Map();
+  const yuk = baglantiYuku();
+  hafta = null; hataGoster = false; eskiTarayici = false; programYok = false; agBekle = false; yenilendi = false; tepki = new Map(); durum = new Map(); taslak = new Map();
   v2Anahtar = null; notTaslak = new Map(); notAcik = new Set(); notMesaj = new Map(); sunucuNot = new Map();
   const ayiklanmis = eskiNotlariAyikla(okuNesne(NOT_ANAHTAR), bugunTR(new Date()));   // ~70 günden eski notlar silinir
   if (ayiklanmis) yaz(NOT_ANAHTAR, ayiklanmis);
@@ -537,13 +574,14 @@ async function ac() {
     hataGoster = true; eskiTarayici = true;
   } else if (v2) {
     // kısa QR: şifreli program sunucudan gelir, anahtar bağlantıda (sunucuya gitmez)
-    const onbellek = oku(PROGRAM_ONBELLEK, {});
+    const onbellek = okuNesne(PROGRAM_ONBELLEK);
     let c = null, tur;
     try {
       const r = await fetch("/api/program?i=" + v2.i, { cache: "no-store" });
       tur = programYanitTuru(r.status);
       if (tur === "tamam") c = (await r.json()).c;
     } catch { tur = "ag"; }
+    if (tur === "yenilendi") yenilendiGoster();
     if (tur === "ag" && typeof onbellek[v2.i] === "string") c = onbellek[v2.i];   // internetsiz: son açılan hali
     try {
       if (!c) throw new Error(tur);
@@ -558,7 +596,7 @@ async function ac() {
         yaz(PROGRAM_ONBELLEK, yeni);
       }
     } catch (h) {
-      hataGoster = true; programYok = true; agBekle = h && h.message === "ag";
+      hataGoster = true; programYok = !yenilendi; agBekle = h && h.message === "ag";
     }
   } else if (yuk) {
     try {

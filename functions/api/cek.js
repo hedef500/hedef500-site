@@ -1,5 +1,5 @@
 import {
-  KOD_DESENI, YETKI_DESENI, tarihGecerli, gorevGecerli, kararGecerli, dolu, simdi, yanit, govdeOku, eskileriSil, guvenli, yetkiOzeti,
+  KOD_DESENI, YETKI_DESENI, tarihGecerli, gorevGecerli, kararGecerli, dolu, CIHAZ_PENCERE_MS, simdi, yanit, govdeOku, eskileriSil, guvenli, yetkiOzeti,
 } from "../_lib/kurallar.js";
 
 const SINIR = 512 * 1024;
@@ -113,7 +113,17 @@ async function yeniDal(env, now, g) {
     if (!istenen.has(k)) istenen.set(k, await yetkiOzeti(t));
   }
 
-  if ((await dolu(env)) && (await yeniSatirGerekir(env, [...istenen.keys()], g.oku === 2 ? [] : g.onaylar))) {
+  // 3.79: koçun yenileyip kapattığı kodlar (eski yedeği geri yüklenmiş program) işlenmez, yalnız bildirilir.
+  const yenilenen = [];
+  if (istenen.size > 0) {
+    const { results } = await env.DB
+      .prepare("SELECT kod FROM iptal WHERE kod IN (SELECT value FROM json_each(?))")
+      .bind(JSON.stringify([...istenen.keys()]))
+      .all();
+    for (const r of results) { yenilenen.push(r.kod); istenen.delete(r.kod); }
+  }
+
+  if ((await dolu(env)) && (await yeniSatirGerekir(env, [...istenen.keys()], g.oku === 2 ? [] : g.onaylar.filter((o) => istenen.has(o[0]))))) {
     return yanit({ hata: "dolu" }, 503);
   }
 
@@ -155,7 +165,22 @@ async function yeniDal(env, now, g) {
   await notlariGuncelle(env, zaman, yetkiliKodlar, g.alinan, g.okunan);
   const isaretler = g.oku === 0 || yalnizNot ? [] : await isaretleriOku(env, yetkiliKodlar);
   const notlar = g.oku === 0 ? [] : await notlariOku(env, yetkiliKodlar);
-  return yanit({ isaretler, notlar, yetkisiz });
+  const sonuc = { isaretler, notlar, yetkisiz, yenilenen };
+  if (g.oku !== 0 && !yalnizNot) sonuc.cihazlar = await cihazlariOku(env, now, yetkiliKodlar);
+  return yanit(sonuc);
+}
+
+// 3.79: [[kod, telefon, bilgisayar]] — son 7 günde işaret / not gönderen ayrı cihaz sayısı.
+async function cihazlariOku(env, now, yetkiliKodlar) {
+  if (yetkiliKodlar.length === 0) return [];
+  const { results } = await env.DB
+    .prepare(
+      "SELECT kod, SUM(tur = 't') AS t, SUM(tur = 'b') AS b FROM cihaz " +
+      "WHERE kod IN (SELECT value FROM json_each(?)) AND son >= ? GROUP BY kod ORDER BY kod"
+    )
+    .bind(JSON.stringify(yetkiliKodlar), new Date(now.getTime() - CIHAZ_PENCERE_MS).toISOString())
+    .all();
+  return results.map((r) => [r.kod, r.t, r.b]);
 }
 
 // alinan / okunan yalnız bu istekte yetkili olan kodların notlarına uygulanır (en çok iki sabit sorgu).

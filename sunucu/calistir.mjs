@@ -9,8 +9,10 @@ import * as isaret from "../functions/api/isaret.js";
 import * as not from "../functions/api/not.js";
 import * as program from "../functions/api/program.js";
 import * as cek from "../functions/api/cek.js";
+import * as yenile from "../functions/api/yenile.js";
 
-const YOLLAR = new Map([["/api/isaret", isaret], ["/api/not", not], ["/api/program", program], ["/api/cek", cek]]);
+const YOLLAR = new Map([["/api/isaret", isaret], ["/api/not", not], ["/api/program", program], ["/api/cek", cek],
+  ["/api/yenile", yenile]]);
 const GOVDE_SINIRI = 600 * 1024; // en büyük işleyici sınırı (cek: 512 KB) + pay
 
 function json(res, durum, nesne) {
